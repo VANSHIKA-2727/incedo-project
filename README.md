@@ -15,7 +15,7 @@ The primary tested machine is a MacBook Air M1 with 8 GB RAM. Linux should work 
 
 ## Install and run
 
-Clone this repository using GitHub's **Code → HTTPS** URL, then open a terminal in the cloned folder.
+Clone this repository using GitHub's **Code → HTTPS** URL, then open a terminal in the cloned folder. The commands below assume the folder is named `telecom-call-analytics`.
 
 On macOS, install Apple's command-line tools if needed:
 
@@ -57,7 +57,7 @@ make CC=gcc
 ## Using the dashboard
 
 1. Upload your CSV from the sidebar. The default upload limit is 50 MB.
-2. Choose **Dropped calls only**, or the attempted-call option if your file includes `call_status`. Assert complete attempted-call coverage only when you know the file contains all attempts for its stated scope.
+2. Choose **Dropped incidents only**, or the attempted-call option if your file includes `call_status`. Assert complete attempted-call coverage only when you know the file contains all attempts for its stated scope.
 3. In **Dataset Management**, click **Validate & Run Analysis**. Check the accepted, rejected and warning counts before interpreting the results. Header-only and empty results cannot start AI investigation.
 4. Open **Call Analytics** to view counts, signal and duration measurements, ranked groups and time patterns. The controls reuse the current C results.
 5. Optionally open **AI Investigation**, confirm permission to send selected evidence to Groq, and start the investigation.
