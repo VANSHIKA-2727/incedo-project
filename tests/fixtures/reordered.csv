@@ -1,0 +1,2 @@
+network_type,signal_strength_dbm,drop_reason,call_duration_before_drop,city,tower_id,called_number,calling_number,operator,timestamp,drop_id
+3G,-102,tower_overload,320,Jos,JOS-9135,+2341111111111,+2340000000000,MTN,2025-09-29 22:19:27,ID1

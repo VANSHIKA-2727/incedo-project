@@ -1,0 +1,35 @@
+/* Warm paper, ink and violet. Native Streamlit widgets remain accessible. */
+.stApp { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.block-container { max-width: 1450px; padding: 2rem 2.8rem 3rem; }
+[data-testid="stHeader"] { background: transparent; }
+.hero { padding: 1.4rem 0 1.8rem; border-bottom: 1px solid #e4e2ea; margin-bottom: 1.3rem; }
+.hero-eyebrow { display: flex; align-items: center; gap: .75rem; color: #6454c7; font-size: .72rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.hero-mark { display: inline-grid; place-items: center; width: 33px; height: 33px; border-radius: 10px; color: white; background: #6454c7; letter-spacing: -.04em; font-size: .8rem; }
+.hero h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.1rem, 4vw, 3.3rem); font-weight: 500; color: #252637; letter-spacing: -.04em; line-height: 1.15; padding: .65rem 0 .45rem; margin: 0; }
+.hero p { color: #656271; max-width: 640px; font-size: 1rem; line-height: 1.6; margin: 0; }
+.hero-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; }
+.hero-tags span { border: 1px solid #dedbe9; background: #fff; border-radius: 100px; font-size: .72rem; padding: .28rem .65rem; color: #646174; }
+[data-testid="stSidebar"] { border-right: 1px solid #e2dfea; }
+[data-testid="stSidebar"] .block-container { padding: 1.7rem 1.2rem; }
+.sidebar-brand { color: #6454c7; font-weight: 800; font-size: .72rem; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 1.5rem; }
+h2, h3 { letter-spacing: -.025em; }
+[data-testid="stMetric"] { border: 1px solid #e5e2ec; border-radius: 14px; padding: 1rem 1.1rem; background: #fff; min-height: 110px; }
+[data-testid="stMetricLabel"] { color: #686476; font-size: .78rem; font-weight: 500; }
+[data-testid="stMetricValue"] { color: #302e45; font-size: 1.85rem; font-weight: 650; letter-spacing: -.04em; }
+[data-baseweb="tab-list"] { gap: .5rem; border-bottom: 1px solid #e3e0ea; padding-bottom: .35rem; }
+button[data-baseweb="tab"] { padding: .6rem 1rem; height: auto; border-radius: 9px; color: #686476; }
+button[data-baseweb="tab"][aria-selected="true"] { background: #ece8fa; color: #5d4bb5; font-weight: 650; }
+[data-baseweb="tab-highlight"] { background: transparent; }
+[data-testid="stButton"] button, [data-testid="stDownloadButton"] button { min-height: 2.65rem; font-weight: 600; }
+[data-testid="stAlert"] { border-radius: 11px; font-size: .9rem; }
+[data-testid="stExpander"] { border-radius: 13px; background: #fff; }
+[data-testid="stVerticalBlockBorderWrapper"] > div { border-radius: 14px; }
+[data-testid="stPlotlyChart"] { background: #fff; border: 1px solid #e5e2ec; border-radius: 14px; overflow: hidden; }
+[data-testid="stCaptionContainer"] { color: #686476; line-height: 1.5; }
+.section-kicker { color: #8a8399; font-size: .7rem; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; margin: 1.1rem 0 .3rem; }
+@media (max-width: 760px) {
+  .block-container { padding: 1.2rem 1rem 2rem; }
+  .hero { padding-top: .7rem; }
+  [data-baseweb="tab-list"] { gap: 0; }
+  button[data-baseweb="tab"] { padding: .5rem; }
+}
