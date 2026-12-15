@@ -1,0 +1,38 @@
+# Local Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+
+# Local investigation material; may contain sensitive project evidence
+workspaces/
+reports/
+artifacts/
+*.log
+.DS_Store
+
+# Local demo SQLite databases and sidecars.
+demo_app/instance/
+*.sqlite3
+*.sqlite3-*
+
+# Scanner database cache (official Trivy data only).
+.cache/
+
+# Owner-only deployment registry; never share container ownership state.
+.state/
+ci-artifacts/
+
+# Generated PDF evidence and rendering previews
+output/pdf/
+tmp/pdfs/

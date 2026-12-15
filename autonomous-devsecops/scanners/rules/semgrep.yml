@@ -1,0 +1,35 @@
+rules:
+  - id: python-sql-string-concat
+    languages: [python]
+    severity: ERROR
+    message: SQL query constructed using string concatenation. Review untrusted input and bind parameters.
+    pattern: $DB.execute($LEFT + $RIGHT, ...)
+    metadata:
+      category: security
+      cwe: CWE-89
+  - id: javascript-dynamic-eval
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Dynamic eval call requires review. Prefer explicit data parsing or fixed operations.
+    pattern: eval($INPUT)
+    metadata:
+      category: security
+      cwe: CWE-95
+  - id: c-cpp-unbounded-string-copy
+    languages: [c, cpp]
+    severity: WARNING
+    message: Unbounded string copy or concatenation requires review of destination capacity and input length. Prefer a bounded operation with checked results.
+    pattern-either:
+      - pattern: strcpy($DST, $SRC)
+      - pattern: strcat($DST, $SRC)
+    metadata:
+      category: security
+      cwe: CWE-120
+  - id: c-cpp-unsafe-gets
+    languages: [c, cpp]
+    severity: ERROR
+    message: gets cannot bound input to the buffer capacity. Replace it with a bounded input function and check its result.
+    pattern: gets($BUFFER)
+    metadata:
+      category: security
+      cwe: CWE-242

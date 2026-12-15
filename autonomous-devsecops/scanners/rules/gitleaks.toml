@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "devsecops-synthetic-token"
+description = "Synthetic demonstration token only"
+regex = '''DEVSECOPS_TEST_ONLY_[0-9A-F]{32}'''
+keywords = ["DEVSECOPS_TEST_ONLY_"]

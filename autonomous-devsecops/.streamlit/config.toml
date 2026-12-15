@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#0051A2"
+backgroundColor = "#F4EBE6"
+secondaryBackgroundColor = "#F4EBE6"
+textColor = "#23364A"
+font = "sans serif"
+baseFontSize = 18
+dataframeHeaderBackgroundColor = "#F4EBE6"
+dataframeHeaderTextColor = "#23364A"
+[server]
+enableStaticServing = true
+address = "127.0.0.1"
+maxUploadSize = 1024
+[browser]
+gatherUsageStats = false

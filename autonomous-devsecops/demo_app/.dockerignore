@@ -1,0 +1,6 @@
+# Explicit allowlist: excludes secrets, local databases and all scan fixtures.
+*
+!app.py
+!requirements.txt
+!Dockerfile
+!.dockerignore

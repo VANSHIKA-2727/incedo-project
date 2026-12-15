@@ -1,226 +1,120 @@
-# Telecom Call Analytics
+# Incedo projects
 
-A call-log analysis tool built around a C11 library, with a Streamlit dashboard and an optional Groq investigation workflow. Upload a compatible CSV, inspect the calculated results, and download a readable PDF.
+Two FDE mini-projects live here: a telecom call-log analytics application and an autonomous DevSecOps investigation agent. Each has its own source, tests, dependencies and Streamlit dashboard. Use a separate virtual environment for each application.
 
-The C engine does the calculations. AI can look through selected results and suggest what to investigate next, but it does not calculate the statistics or confirm a physical network fault.
+| Project | What it does | Local address |
+|---|---|---|
+| [Telecom Call Analytics](telecom-call-analytics/README.md) | Validates call-log CSVs, calculates statistics in C11 and exports PDF reports, with optional AI investigation | `http://127.0.0.1:8501` |
+| [Autonomous DevSecOps](autonomous-devsecops/README.md) | Inspects authorized source projects, runs security scanners and lets an AI agent select follow-up checks | `http://127.0.0.1:8508` |
 
-## What you need
-
-- Python 3.11 or newer. The project has been tested with Python 3.14.3.
-- A C11 compiler, `make`, and `ar`.
-- Git to clone the repository.
-- A Groq API key only if you want to use AI investigation. Analytics and PDF reports work without one.
-
-The primary tested machine is a MacBook Air M1 with 8 GB RAM. Linux should work with a compatible compiler and Python environment. On Windows, use WSL2 and follow the Linux steps; the CLI uses POSIX file operations, so a native Windows build is not currently supported.
-
-## Install and run
-
-Clone this repository using GitHub's **Code → HTTPS** URL, then open a terminal in the cloned folder. The commands below assume the folder is named `telecom-call-analytics`.
-
-On macOS, install Apple's command-line tools if needed:
+## Get started
 
 ```sh
-xcode-select --install
+git clone https://github.com/VANSHIKA-2727/incedo-project.git
+cd incedo-project
 ```
 
-On Ubuntu or Debian, install the build tools and Python environment support:
+The repository is private, so cloning requires access to the GitHub account or an invitation. Development and verification used macOS on Apple Silicon. DevSecOps uses Python 3.14; telecom requires Python 3.11 or later. Linux and WSL need the same tools and compatible Python environments. Native Windows is not currently supported because parts of the backend use POSIX process and file operations.
+
+### Telecom application
+
+Install a C11 compiler, `make`, `ar` and Python. On macOS, Apple's command-line tools provide the build tools: `xcode-select --install`.
 
 ```sh
-sudo apt-get update
-sudo apt-get install build-essential clang python3 python3-venv python3-pip git
-```
-
-Then, on either platform:
-
-```sh
+cd telecom-call-analytics
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 make
 sh scripts/run_local_app.sh
 ```
 
-Open **http://127.0.0.1:8501**. Keep that terminal running while you use the app. Press **Ctrl+C** to stop it.
+Upload a compatible CSV, choose its dataset type and click **Validate & Run Analysis**. Review rejected rows and warnings, then open **Call Analytics**. In **Reports**, prepare and download the PDF. Optional AI review uses Groq; the C calculations and PDF work without an API key.
 
-If port 8501 is already in use:
+The original large dataset is not distributed. Supply your own compatible CSV; small CSVs under `tests/fixtures/` are test data only. The telecom README documents all required columns, optional call status and the distinction between dropped-only data and complete call-attempt coverage.
 
-```sh
-TELECOM_PORT=8502 sh scripts/run_local_app.sh
-```
+### DevSecOps application
 
-For Linux with GCC instead of Clang, use `make CC=gcc` and launch Streamlit directly:
+Open another terminal at the repository root. Install Python 3.14, Semgrep, Trivy and Gitleaks. On macOS, the scanners can be installed with `brew install semgrep trivy gitleaks`.
 
 ```sh
-make CC=gcc
-.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+cd autonomous-devsecops
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m streamlit run app.py --server.port 8508
 ```
 
-## Using the dashboard
+Choose **ZIP upload** or **Local directory**, confirm authorization and select the project. Run **Inspect Project**, then **Security Analysis → Run Security Scan**. Overview shows what completed and what remains. AI Investigation is optional. Reports combines collected results into a PDF with a short summary followed by a technical appendix.
 
-1. Upload your CSV from the sidebar. The default upload limit is 50 MB.
-2. Choose **Dropped incidents only**, or the attempted-call option if your file includes `call_status`. Assert complete attempted-call coverage only when you know the file contains all attempts for its stated scope.
-3. In **Dataset Management**, click **Validate & Run Analysis**. Check the accepted, rejected and warning counts before interpreting the results. Header-only and empty results cannot start AI investigation.
-4. Open **Call Analytics** to view counts, signal and duration measurements, ranked groups and time patterns. The controls reuse the current C results.
-5. Optionally open **AI Investigation**, confirm permission to send selected evidence to Groq, and start the investigation.
-6. Open **Reports**, click **Prepare PDF report**, then **Download PDF report**. You can do this without running AI.
-
-The PDF covers data quality, overall measurements, the top five groups in each of eleven views, checked AI observations if available, limitations and next steps. It is a summary, not a listing of every call or group.
-
-Changing the file, mode or completeness declaration clears previous results and consent. **Clear current results** releases the current temporary analysis. A new AI run invalidates the old PDF so that it must be prepared again.
-
-### Enable Groq
-
-Create `.streamlit/secrets.toml` locally with your own credentials:
-
-```toml
-GROQ_API_KEY = "your-own-key"
-GROQ_MODEL = "openai/gpt-oss-20b"
-```
-
-Restart Streamlit after changing credentials. Alternatively, export `GROQ_API_KEY` and `GROQ_MODEL` in the terminal before launching. Environment variables take precedence over Streamlit secrets. `.env.example` lists the settings; the application does not automatically load `.env` files.
-
-Do not commit `.streamlit/secrets.toml` or share your key. Groq's hosted free plan has request and token quotas; it is not unlimited. The configured model must be available to your account. Successful requests have no artificial delay. A rate-limit response may trigger one bounded retry using the provider's `Retry-After` hint.
-
-The Python `openai` dependency is the client used for Groq's OpenAI-compatible endpoint. It does not require an OpenAI key for the dashboard. Older provider adapters are retained for existing CLI callers and tests; the dashboard exposes Groq only. Ollama is not required.
-
-## CSV format
-
-Headers are case-sensitive and may appear in any order. Both modes require the eleven columns below. Quoted fields, embedded commas, escaped double quotes, multiline quoted fields, UTF-8 BOM, LF and CRLF are supported.
-
-| Column | Expected value | Maximum text length |
-|---|---|---:|
-| `drop_id` | Nonblank call identifier; unique among accepted rows | 64 bytes |
-| `timestamp` | Valid Gregorian `YYYY-MM-DD HH:MM:SS`, without timezone | 19 bytes |
-| `operator` | Nonblank operator name | 32 bytes |
-| `calling_number` | Nonblank caller identifier | 32 bytes |
-| `called_number` | Nonblank called-party identifier | 32 bytes |
-| `tower_id` | Nonblank tower label | 64 bytes |
-| `city` | Nonblank city label | 128 bytes |
-| `call_duration_before_drop` | Finite nonnegative decimal seconds | Numeric |
-| `drop_reason` | Recorded reason; nonblank for dropped calls | 64 bytes |
-| `signal_strength_dbm` | Finite decimal dBm value | Numeric |
-| `network_type` | Nonblank technology label | 16 bytes |
-
-Text limits are UTF-8 bytes, excluding the C string terminator. Overlong input is rejected rather than truncated. Numeric fields must be decimal values without surrounding whitespace, NaN, infinity or hexadecimal syntax. Phone fields have no country-specific formatting requirement.
-
-**Dropped-only mode:** use the eleven columns above without `call_status`. Every accepted row is marked `DROPPED`; successful or failed calls are never invented.
-
-**Attempted-call mode:** add the required `call_status` column, with exactly `SUCCESS`, `DROPPED` or `FAILED`. The internal/CLI name is `synthetic-attempts` for compatibility; this name does not prove that an uploaded source is synthetic. `drop_reason` can be empty for successful or failed calls. The duration column means completed duration for success, recorded attempt duration for failure, and duration before drop for dropped calls.
-
-A status column alone does not establish complete coverage. Rates need explicit completeness and eligible accepted data. Rejected rows disable the import's complete-attempt assertion. Dropped-only files cannot establish actual success, failure or drop rates; unavailable values stay unavailable rather than becoming zero.
-
-Unknown nonblank operators, reasons and network labels warn by default and remain accepted. They are not restricted to the original demonstration dataset. The C `ValidationConfig` supports replacement category lists, strict category validation and configurable warning thresholds. Default signal warning bounds are -150 to 0 dBm; duration above 86,400 seconds warns. Extra unrelated columns are ignored with diagnostics under the default policy; each row must still match the header's column count. The first accepted occurrence of a duplicate identifier wins.
-
-Download header-only templates from **Dataset Management**. For a small local check, upload `tests/fixtures/normal.csv`; it is deliberately fictional test data. Other fixtures include invalid CSV and are not all valid demonstration inputs. Do not edit their bytes: tests depend on BOMs, line endings, malformed quotes and other edge cases.
-
-The original 100,000-row dataset is not distributed with this repository. It is not required to run the application. Supply your own compatible CSV, or place an authorized copy at `data/dropped_call_records.csv` when running the optional historical full-dataset checks. The engine never writes to the input file.
+Uploaded code is statically inspected; it is never installed, built or executed. Runtime monitoring is a separate controlled backend capability and requires an existing registered trusted application. There is no built-in project picker or remediation page in the dashboard.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    Upload[CSV upload] --> UI[Streamlit dashboard]
-    UI --> Backend[Session-owned Python backend]
-    Backend --> CLI[C command-line application]
-    CLI --> Parser[CSV parser]
-    Parser --> Validator[Semantic validator]
-    Validator --> Collection[CallCollection]
-    Collection --> Analytics[C analytics engine]
-    Analytics --> Serializer[C report serializer]
-    Serializer --> Evidence[Validated local evidence and bounded group cache]
-    Evidence --> Charts[Dashboard charts and tables]
-    Evidence --> Agent[LangGraph investigation with Groq]
-    Agent --> Verify[Deterministic numerical and reference checks]
-    Verify --> Review[Conservative interpretation review]
-    Evidence --> PDF[Local PDF builder]
-    Review --> PDF
-    PDF --> Download[Readable PDF download]
+    User[Local Streamlit dashboards]
+    User --> Telecom[Telecom Python backend]
+    Telecom --> C[C11 parser, validator, analytics and reporting library]
+    C --> TelecomEvidence[Calculated statistics and data-quality evidence]
+    TelecomEvidence --> TelecomPDF[Telecom PDF]
+    TelecomEvidence --> TelecomAI[Optional Groq investigation]
+    TelecomAI --> TelecomPDF
+
+    User --> Scope[DevSecOps scope and safe ZIP handling]
+    Scope --> Scanners[Local Semgrep, Trivy and Gitleaks]
+    Scope --> Agent[Bounded LangGraph agent]
+    Agent --> Groq[Groq selects tools using sanitized evidence]
+    Groq --> Agent
+    Agent --> Scanners
+    Scanners --> Evidence[Normalized redacted evidence]
+    Evidence --> Verify[Deterministic claim verification]
+    Verify --> SecurityPDF[Summary PDF and technical appendix]
+    Scope --> Runtime[Optional registered runtime and local CI evidence]
+    Runtime --> Evidence
 ```
 
-| Location | Responsibility |
-|---|---|
-| `include/` | Public C structures and APIs; ownership and error contracts are documented in the headers |
-| `src/csv_parser.c` | Header mapping, CSV syntax, conversion, duplicate handling and collection storage |
-| `src/call_validator.c` | Required values, dates, numeric rules and configurable category policies |
-| `src/call_analytics.c` | Counts, means, ranges, grouping, temporal views and ranking |
-| `src/call_report.c` | Streaming terminal, JSON and CSV serialization |
-| `src/main.c`, `src/report_files.c` | CLI coordination and checked file publication |
-| `backend/engine.py` | Runs the CLI without a shell; manages temporary files and source/report fingerprints |
-| `backend/evidence.py` | Validates C output, masks category identities and supplies bounded evidence |
-| `backend/application.py` | Owns the current analysis and upload lifecycle |
-| `backend/pdf_report.py` | Produces the human-readable PDF locally, without an AI request |
-| `ai/` | Approved evidence tools, provider calls, claim verification and interpretation review |
-| `app.py`, `assets/`, `.streamlit/config.toml` | Dashboard pages, styling and theme |
-| `examples/` | Standalone C library clients and measurement utilities |
-| `tests/` | C regressions, Python/UI tests, reference calculations and synthetic fixtures |
+The model selects tools and assesses evidence. Application code enforces project boundaries, resource limits and result verification. PDF export is local and does not start an AI request. The `openai` Python package is used as a compatible API client; the dashboards send AI requests to Groq.
 
-`make` builds `build/libcallanalytics.a` and `build/call_analytics`. The library is independent of Python, Streamlit and AI. The CLI and dashboard use the same C pipeline; Python does not duplicate the aggregation logic.
+## API keys and private files
 
-The eleven views are operator, city, tower, network, reason, hour, date, operator/city, operator/network, tower/network and reason/network. Tower identity includes operator and city. The C engine establishes ranking before identities are masked. Reason and temporal views describe recorded dropped incidents, not complete attempted-call exposure.
+Both apps can run their non-AI workflows without an API key.
 
-C callers initialize owning structures to zero, inspect the returned `CallError`, and release collections with `free_call_records` and summaries with `free_analytics_summary`. The example below demonstrates the public API; header comments describe borrowed strings, limits and callback lifetimes.
+- **Telecom:** set `GROQ_API_KEY` and `GROQ_MODEL` in the launching environment or a private `telecom-call-analytics/.streamlit/secrets.toml`. An example configuration is included; `.env` is not automatically loaded by this app.
+- **DevSecOps:** copy `.env.example` to `.env` inside `autonomous-devsecops/`, then set `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. The loader reads only those supported AI settings.
 
-## Command-line and library usage
+Keep credentials on your own machine. `.gitignore` excludes real environment files, Streamlit secrets, virtual environments, uploaded workspaces, reports, scanner databases, runtime state, build outputs and archives. Only placeholder configuration files belong in Git.
 
-Build and run a standalone library example:
+## Verification
+
+Run commands from the relevant application folder.
+
+**Telecom:**
 
 ```sh
-make example
-./build/basic_usage tests/fixtures/normal.csv
+sh tests/run_tests.sh --sanitize
+.venv/bin/python -m unittest discover -s tests -p 'test_a*.py'
 ```
 
-Run the CLI directly:
+Full-dataset checks require the original dataset supplied locally and are documented in its README.
+
+**DevSecOps:**
 
 ```sh
-./build/call_analytics --help
-./build/call_analytics --input tests/fixtures/normal.csv --format terminal
-./build/call_analytics --input tests/fixtures/normal.csv --format json --output build/example.json
-./build/call_analytics --input tests/fixtures/synthetic.csv --dataset-type synthetic-attempts --complete-attempts --format terminal
+.venv/bin/python -m pip install -r demo_app/requirements.txt
+.venv/bin/python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v
+.venv/bin/python tests/verify_security_tools.py
+.venv/bin/python tests/verify_agent_tools.py
 ```
 
-Use a new output filename; the CLI protects existing output files. Exit codes are 0 for clean completion, 2 for arguments, 3 for import, 4 for analytics, 5 for output errors, and 6 for usable results with quality diagnostics. A code of 6 needs review rather than being treated as a clean import.
+The last command uses real scanners with an explicitly mocked model selector. It does not establish live model performance. The root GitHub Actions workflow runs DevSecOps checks from its application directory. It builds only the trusted controlled image; intentionally insecure fixtures are verified separately from production security gates.
 
-The dashboard offers PDF reports only. The CLI's JSON/CSV interfaces remain available for library users and verification. JSON uses explicit availability flags and null values for unavailable metrics.
+## Limitations
 
-## Testing
+- Groq has request and token quotas. A live run can end partially even when the application handles its retry correctly. Completed evidence remains available, and a new key does not create a separate organization allowance.
+- Scanner coverage is finite: Semgrep uses four focused rules, Trivy supports selected dependency/configuration formats, and Gitleaks reports potential exposure rather than validating credentials. Zero findings are not proof of security.
+- C/C++ checks cover `gets` and unbounded string copy/concatenation patterns, not comprehensive memory safety. The AI cannot confirm exploitability or a physical root cause from scanner evidence alone.
+- Telecom dropped-only data cannot establish success or drop rates without a complete attempted-call denominator. Recorded drop reasons are labels, not independently confirmed causes.
+- The dashboards are local demonstrations, not authenticated multi-user production services. Uploaded projects are not automatically deployed or repaired.
+- Runtime/image monitoring is limited to registered trusted applications. Hosted CI and every operating system combination have not been verified.
+- PDF exports retain bounded evidence lists and replace unsupported non-Latin glyphs with question marks. Large uploads depend on available RAM; upload limits do not imply complete scanner coverage.
 
-From the project root:
-
-```sh
-make test
-make test-sanitize
-.venv/bin/python -m unittest discover -s tests -p 'test_a*.py' -v
-.venv/bin/python -m pip check
-```
-
-C checks use Clang with C11, `-Wall -Wextra -Wpedantic -Werror`. Sanitizer checks exercise AddressSanitizer and UndefinedBehaviorSanitizer. Python tests run the actual C pipeline; providers are mocked unless a test explicitly states otherwise, so routine testing does not spend API quota.
-
-The most recent correctness review passed 37 Python/UI/AI/PDF tests, normal and sanitized C regressions, allocation/write failure checks, CLI subprocess cases, and external-library packaging checks. With the original dataset present, an independent Python reference agreed with 100,000 accepted records and 185,191 groups across eleven dimensions. These are historical verification results for that source, not required counts for uploaded data.
-
-Optional full-source checks require the original file and verify its historical SHA-256:
-
-```sh
-sh tests/verify_full_analytics.sh
-python3 tests/verify_full_reports.py
-```
-
-Expected original hash: `2d5bc303e966cc283f727c6636d6550410c39cada36741b9c10d7ba5e9d34544`. The checks leave that file unchanged. They are expected to fail or skip when the optional source is missing; routine fixture tests do not require it.
-
-## Understanding the results
-
-An incident share is a group's fraction of recorded dropped incidents. It is not the probability that a call will fail. A large count may reflect more traffic, and a small group is weak evidence. Missing time buckets have unknown coverage. Mean dBm is an arithmetic mean of reported dBm values, not average linear radio power.
-
-AI claims must reference retrieved evidence and match its numerical values. Unsupported findings are rejected; a partial or empty investigation is a valid outcome. Proposed causes remain unverified, and observations from separate groups are not treated as a measured relationship. Confirming coverage, congestion or hardware faults needs operational measurements, alarms, traffic exposure and appropriate historical context.
-
-Only selected numerical evidence, time buckets and masked category tokens are sent to Groq after consent. Raw CSV records and calling/called fields are excluded. Category tokens are deterministic pseudonyms, not guaranteed anonymization. Upload copies are removed after C analysis; session-owned analytical files are released on switching or clearing results, or eventual session cleanup. Closing a browser tab may not expire its session immediately.
-
-## If something goes wrong
-
-- **C executable unavailable:** run `make` in the project folder. Check that Clang and the command-line tools are installed.
-- **CSV import failed:** check exact header names, mode, encoding, row widths and field limits. Start with the header template.
-- **AI button disabled:** finish an analysis with accepted rows, configure your Groq key, restart Streamlit and confirm consent.
-- **Authentication, quota or model errors:** check your Groq account, available model and limits. Repeated clicks do not fix exhausted quota.
-- **Partial investigation:** inspect the verification explanation and tool trace. Analytics and PDF generation remain available.
-- **Large upload takes time:** the engine writes and validates an internal JSON report. Cached chart views are faster afterward. Lower the upload limit with `TELECOM_UPLOAD_LIMIT_MB` if needed.
-- **Compiler or flags changed:** run `make clean`, then rebuild. This removes compilation artifacts, not input data.
-
-This is a local demonstration application. Publishing it as a multi-user service also needs access control, resource limits and deployment-specific secret management. No database, Excel import or automatic AI column mapping is included.
+The project READMEs describe supported inputs, commands and operational boundaries in more detail. The controlled fixtures intentionally contain insecure patterns and a synthetic secret marker; they are test material, not real credentials or deployable applications.

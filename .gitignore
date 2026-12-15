@@ -1,24 +1,39 @@
-/build/*
-/reports/*
-/data/dropped_call_records.csv
-
-# Local Python, macOS and editor artifacts (not source/configuration files).
-__pycache__/
-*.py[cod]
-.DS_Store
-*.swp
-*.swo
-*~
-
-# AI integration: local environment and credentials.
+# Environments, private credentials and local configuration
 .venv/
+venv/
 .env
 .env.*
 !.env.example
-
-# Private hosted/local Streamlit credentials.
 .streamlit/secrets.toml
+*.pem
+*.key
+.local-git/
+.vscode/
 
-# Generated PDFs and local review material.
-/output/
+# Generated results and private uploaded material
+reports/
+workspaces/
+artifacts/
+ci-artifacts/
+output/
+tmp/
+.cache/
+.state/
+build/
+dist/
+*.zip
+*.tar
+*.tar.gz
+*.sqlite3
+*.sqlite3-*
 *.log
+
+# Python, editor and OS caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+*.swp
+*.swo
