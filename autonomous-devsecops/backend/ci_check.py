@@ -43,9 +43,13 @@ def run_ci(*,authorize_build=False,output_dir='reports'):
     test_start=time.monotonic()
     try:
         result=subprocess.run([sys.executable,'-W','error::DeprecationWarning','-W','error::ResourceWarning',
-            '-m','unittest','discover','-s','tests','-v'],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120,check=False)
+            '-m','backend.test_check','--output',str((output/'test-results.json').resolve())],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=120,check=False)
         tests={'passed':result.returncode==0,'exit_code':result.returncode,'duration_seconds':round(time.monotonic()-test_start,3)}
     except subprocess.TimeoutExpired:tests={'passed':False,'exit_code':None,'duration_seconds':round(time.monotonic()-test_start,3),'reason':'test_timeout'}
+    diagnostics=output/'test-results.json'
+    if diagnostics.is_file():
+        try:tests['summary']=json.loads(diagnostics.read_text())
+        except (OSError,ValueError):pass
     source=[]
     # All current production application code and workflow config. Test fixtures have their own verification job.
     for name in ('demo_app','backend','scanners','operations','ai','.github'):
@@ -74,6 +78,7 @@ def main(argv=None):
     try:report,path=run_ci(authorize_build=args.authorize_build,output_dir=args.output_dir)
     except (OSError,ValueError):print('CI equivalent could not run; verify authorization and local tools.',file=sys.stderr);return 2
     print('Essential tests: '+('passed' if report['tests']['passed'] else 'failed'))
+    for item in report['tests'].get('summary',{}).get('diagnostics',[]):print(json.dumps(item))
     print('Policy: '+report['gate']['status']+'; reasons='+','.join(report['gate']['reasons']))
     print('Sanitized report: '+str(path))
     return 0 if report['gate']['status']=='passed' else 1

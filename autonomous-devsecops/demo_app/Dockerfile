@@ -1,12 +1,14 @@
 # Safe demo only. Build with demo_app/ as the context, never the repository root.
-FROM python:3.14-slim
+FROM python:3.14-alpine
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     TASK_HOST=0.0.0.0 TASK_DATABASE=/app/instance/tasks.sqlite3
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt \
-    && groupadd --gid 10001 demo \
-    && useradd --uid 10001 --gid demo --no-create-home demo \
+RUN apk upgrade --no-cache \
+    && pip install --no-cache-dir --upgrade pip setuptools \
+    && pip install --no-cache-dir -r requirements.txt \
+    && addgroup -g 10001 -S demo \
+    && adduser -u 10001 -S -G demo -H demo \
     && mkdir /app/instance && chown demo:demo /app/instance
 COPY --chown=demo:demo app.py ./
 USER 10001:10001
