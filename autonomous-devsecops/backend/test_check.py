@@ -21,6 +21,9 @@ class SafeResult(unittest.TestResult):
             except ValueError:continue
             frames.append({'file':relative.as_posix(),'line':frame.lineno,'function':frame.name})
         self.diagnostics.append({'test':test.id(),'outcome':kind,'exception':error[0].__name__,'frames':frames[-8:]})
+    def addSubTest(self,test,subtest,error):
+        if error is not None:self.record(test,error,'subtest_failure')
+        super().addSubTest(test,subtest,error)
     def addFailure(self,test,error):
         self.record(test,error,'failure');super().addFailure(test,error)
     def addError(self,test,error):

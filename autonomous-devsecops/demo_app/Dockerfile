@@ -7,6 +7,8 @@ COPY requirements.txt ./
 RUN apk upgrade --no-cache \
     && pip install --no-cache-dir --upgrade pip setuptools \
     && pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall --yes pip setuptools \
+    && rm -rf /usr/local/lib/python3.14/ensurepip \
     && addgroup -g 10001 -S demo \
     && adduser -u 10001 -S -G demo -H demo \
     && mkdir /app/instance && chown demo:demo /app/instance

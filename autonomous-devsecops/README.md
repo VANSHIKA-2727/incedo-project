@@ -104,8 +104,10 @@ Install the trusted test application's dependencies before running the full suit
 
 The first command runs deterministic tests, including explicitly mocked provider/runtime failures. Scanner verification runs real tools against controlled fixtures without executing their source. Agent-tool verification uses real scanners and a mocked model selector. Fixtures under `tests/fixtures/security/` intentionally contain insecure patterns and a synthetic secret marker.
 
-Most recent local verification: 142 tests passed; real scanner checks detected the expected Python/JavaScript and C/C++ patterns, preserved source hashes and omitted synthetic secret values. PDF summary ordering, evidence inclusion, redaction, caching and project isolation were tested and rendered pages were inspected.
+Most recent local verification: 143 tests passed; real scanner checks detected the expected Python/JavaScript and C/C++ patterns, preserved source hashes and omitted synthetic secret values. PDF summary ordering, evidence inclusion, redaction, caching and project isolation were tested and rendered pages were inspected.
 
 The last authorized live Groq trial retained two verified findings and exercised bounded waits, but ended at HTTP 429. It did not complete every check. The later required-tool guard was verified locally, not in another live call. Fresh live runtime containers and hosted CI were not run in that pass. These distinctions matter when presenting the results.
 
 The combined repository's workflow is at `../.github/workflows/devsecops.yml`. It runs from this application directory and keeps controlled insecure fixture verification separate from production gates. Font files under `static/` are bundled with their license, so the browser does not fetch fonts from an external service.
+
+CI test diagnostics include only test IDs, exception types and failure locations, never assertion values or source snippets. The trusted runtime uses a patched Alpine image and removes pip, setuptools and ensurepip after installing Flask because package installers are not needed at runtime. The security gate still blocks high, critical, unknown-severity and secret findings.

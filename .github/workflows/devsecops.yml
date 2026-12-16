@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
+    name: DevSecOps tests and security gate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -57,3 +58,26 @@ jobs:
           path: autonomous-devsecops/ci-artifacts/*.json
           if-no-files-found: warn
           retention-days: 7
+
+  telecom:
+    name: Telecom tests and sanitizers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: telecom-call-analytics
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Install application dependencies
+        run: python -m pip install -r requirements.txt
+      - name: C tests, CLI, library and sanitizers
+        run: sh tests/run_tests.sh --sanitize
+      - name: Python backend and dashboard tests
+        run: python -m unittest discover -s tests -p 'test_a*.py' -v

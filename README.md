@@ -105,7 +105,7 @@ Full-dataset checks require the original dataset supplied locally and are docume
 .venv/bin/python tests/verify_agent_tools.py
 ```
 
-The last command uses real scanners with an explicitly mocked model selector. It does not establish live model performance. The root GitHub Actions workflow runs DevSecOps checks from its application directory. It builds only the trusted controlled image; intentionally insecure fixtures are verified separately from production security gates.
+The last command uses real scanners with an explicitly mocked model selector. It does not establish live model performance. The root GitHub Actions workflow runs separate DevSecOps and telecom test jobs from their application directories. It builds only the trusted controlled image; intentionally insecure fixtures are verified separately from production security gates.
 
 ## Limitations
 

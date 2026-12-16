@@ -185,7 +185,7 @@ class UploadAndSessionTests(unittest.TestCase):
         finally:s.clear()
     def test_interrupted_extraction_removes_its_temporary_copy(self):
         class Interrupted(BaseException):pass
-        with tempfile.TemporaryDirectory(dir=ui.ROOT/'reports') as parent,patch('dashboard.UPLOADS',Path(parent)/'uploads'):
+        with tempfile.TemporaryDirectory(prefix='devsecops-upload-test-',dir=ui.ROOT) as parent,patch('dashboard.UPLOADS',Path(parent)/'uploads'):
             def progress(*args):raise Interrupted()
             with self.assertRaises(Interrupted):ui.extract_zip(zip_bytes([('app.py','pass')]),progress=progress)
             self.assertFalse(list(ui.UPLOADS.iterdir()))
