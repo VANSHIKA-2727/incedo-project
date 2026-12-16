@@ -33,3 +33,108 @@ rules:
     metadata:
       category: security
       cwe: CWE-242
+  - id: c-cpp-use-after-free
+    languages: [c, cpp]
+    severity: ERROR
+    message: Pointer dereferenced after free in local data flow. Establish a single owner, stop using freed storage, and reallocate before reuse. Review aliases and control flow.
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: free($P)
+          - focus-metavariable: $P
+        by-side-effect: true
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $P[$I]
+              - pattern: '*$P'
+              - pattern: $P->$FIELD
+          - focus-metavariable: $P
+    metadata:
+      category: security
+      cwe: CWE-416
+  - id: c-cpp-double-free
+    languages: [c, cpp]
+    severity: ERROR
+    message: Pointer may be freed twice without reassignment. Keep one owning release path, clear the owning pointer, and audit aliases. Test cleanup paths.
+    patterns:
+      - pattern: |
+          free($P);
+          ...
+          free($P);
+      - pattern-not: |
+          free($P);
+          ...
+          $P = $VALUE;
+          ...
+          free($P);
+    metadata:
+      category: security
+      cwe: CWE-415
+  - id: c-cpp-constant-array-out-of-bounds
+    languages: [c, cpp]
+    severity: ERROR
+    message: Constant array index is outside its declared capacity. Valid indices are zero through capacity minus one. Check lower and upper bounds before every access.
+    patterns:
+      - pattern-inside: |
+          $T $A[$N];
+          ...
+      - pattern: $A[$I]
+      - metavariable-comparison:
+          metavariable: $I
+          comparison: int($I) < 0 or int($I) >= int($N)
+    metadata:
+      category: security
+      cwe: CWE-125/CWE-787
+  - id: cpp-use-after-delete
+    languages: [cpp]
+    severity: ERROR
+    message: Pointer dereferenced after delete. Prefer RAII with std::unique_ptr or standard containers; do not dereference released storage or its aliases.
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: delete $P
+              - pattern: delete[] $P
+          - focus-metavariable: $P
+        by-side-effect: true
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $P[$I]
+              - pattern: '*$P'
+              - pattern: $P->$FIELD
+          - focus-metavariable: $P
+    metadata:
+      category: security
+      cwe: CWE-416
+  - id: cpp-double-delete
+    languages: [cpp]
+    severity: ERROR
+    message: Pointer may be deleted twice without reassignment. Use one owning RAII object, avoid manual repeated delete, and test error cleanup paths.
+    pattern-either:
+      - patterns:
+          - pattern: |
+              delete $P;
+              ...
+              delete $P;
+          - pattern-not: |
+              delete $P;
+              ...
+              $P = $VALUE;
+              ...
+              delete $P;
+      - patterns:
+          - pattern: |
+              delete[] $P;
+              ...
+              delete[] $P;
+          - pattern-not: |
+              delete[] $P;
+              ...
+              $P = $VALUE;
+              ...
+              delete[] $P;
+    metadata:
+      category: security
+      cwe: CWE-415

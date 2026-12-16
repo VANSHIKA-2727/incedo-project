@@ -1,5 +1,5 @@
 """One truthful checklist shared by the dashboard and human-readable export."""
-REASONS={'provider_rate_limit':'Groq quota reached; review unfinished.','model_finished':'Review finished.','coverage_incomplete':'Required work remains unfinished.','provider_connection_or_timeout':'Provider connection timed out.','scanner_error':'Scanner execution failed.','database_or_network_error':'Scanner database or network unavailable.','execution_timeout':'Scanner timed out.'}
+REASONS={'provider_rate_limit':'AI provider quota reached; review unfinished.','model_finished':'Review finished.','coverage_incomplete':'Required work remains unfinished.','provider_connection_or_timeout':'Provider connection timed out.','scanner_error':'Scanner execution failed.','database_or_network_error':'Scanner database or network unavailable.','execution_timeout':'Scanner timed out.'}
 
 def reason_text(value):return REASONS.get(value,str(value or 'Review coverage limits.').replace('_',' '))
 

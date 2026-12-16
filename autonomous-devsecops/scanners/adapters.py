@@ -7,6 +7,7 @@ import re
 import time
 
 from scanners.findings import finding, relative_path, safe_text, safe_metadata
+from scanners.remedies import remedy
 from scanners.runner import snapshot, run_process, ScanLimits
 
 RULES=Path(__file__).resolve().parent/'rules'
@@ -63,7 +64,7 @@ def _scan_prepared(category,ctx,project_id,cache_dir=None):
               '--max-target-bytes',str(ctx['limits'].max_file_bytes),'--timeout=10','--error','.']
         success={0,1}
         result['rules_sha256']=hashlib.sha256((RULES/'semgrep.yml').read_bytes()).hexdigest()
-        result['limitations']=['Four local rules: Python SQL concatenation, JavaScript/TypeScript eval, and C/C++ gets/unbounded string copy. Pattern coverage only; not complete SAST or memory-safety analysis.',
+        result['limitations']=['Nine local rules: Python SQL concatenation, JavaScript/TypeScript eval, C/C++ gets and unbounded strings, local use-after-free/delete, repeated free/delete without reassignment, and constant array bounds. Limited local data flow and patterns; aliases, cross-function lifetimes, branches and dynamic bounds may be missed or require review. Not a memory-safety proof.',
                                'No dependency build, source upload, registry rules, or cloud account.']
     elif category=='secret':
         empty=ctx['base']/'empty-ignore';empty.write_text('')
@@ -109,7 +110,7 @@ def _scan_prepared(category,ctx,project_id,cache_dir=None):
                 extra=item['extra']
                 normalized.append(finding(project_id,tool,tool_version,category,relative_path(item['path'],target),
                     rule=item['check_id'],severity=extra.get('severity'),start=item.get('start',{}).get('line'),
-                    end=item.get('end',{}).get('line'),title=extra.get('message'),description=extra.get('message')))
+                    end=item.get('end',{}).get('line'),title=extra.get('message'),description=extra.get('message'),remediation=remedy({'rule_id':item['check_id'],'category':'sast'})))
             errors=data.get('errors',[])
             if errors:
                 result['limitations'].append('Semgrep reported parsing, timeout or scanner errors; coverage is partial.')

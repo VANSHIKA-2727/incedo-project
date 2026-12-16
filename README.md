@@ -43,7 +43,7 @@ python3.14 -m venv .venv
 .venv/bin/python -m streamlit run app.py --server.port 8508
 ```
 
-Choose **ZIP upload** or **Local directory**, confirm authorization and select the project. Run **Inspect Project**, then **Security Analysis → Run Security Scan**. Overview shows what completed and what remains. AI Investigation is optional. Reports combines collected results into a PDF with a short summary followed by a technical appendix.
+Choose **ZIP upload** or **Local directory**, confirm authorization and select the project. Run **Inspect Project**, then **Security Analysis → Run Security Scan**. Overview shows what completed and what remains. AI Investigation is optional. Reports combines collected results into a 3-5 page PDF with priority findings, remedies and technical notes.
 
 Uploaded code is statically inspected; it is never installed, built or executed. Runtime monitoring is a separate controlled backend capability and requires an existing registered trusted application. There is no built-in project picker or remediation page in the dashboard.
 
@@ -62,24 +62,24 @@ flowchart TD
     User --> Scope[DevSecOps scope and safe ZIP handling]
     Scope --> Scanners[Local Semgrep, Trivy and Gitleaks]
     Scope --> Agent[Bounded LangGraph agent]
-    Agent --> Groq[Groq selects tools using sanitized evidence]
-    Groq --> Agent
+    Agent --> AI[Gemini or Groq selects tools using sanitized evidence]
+    AI --> Agent
     Agent --> Scanners
     Scanners --> Evidence[Normalized redacted evidence]
     Evidence --> Verify[Deterministic claim verification]
-    Verify --> SecurityPDF[Summary PDF and technical appendix]
+    Verify --> SecurityPDF[Short PDF and remedies]
     Scope --> Runtime[Optional registered runtime and local CI evidence]
     Runtime --> Evidence
 ```
 
-The model selects tools and assesses evidence. Application code enforces project boundaries, resource limits and result verification. PDF export is local and does not start an AI request. The `openai` Python package is used as a compatible API client; the dashboards send AI requests to Groq.
+The model selects tools and assesses evidence. Application code enforces project boundaries, resource limits and result verification. PDF export is local and does not start an AI request. The `openai` Python package is used as a compatible API client; DevSecOps supports Gemini and Groq; telecom uses Groq.
 
 ## API keys and private files
 
 Both apps can run their non-AI workflows without an API key.
 
 - **Telecom:** set `GROQ_API_KEY` and `GROQ_MODEL` in the launching environment or a private `telecom-call-analytics/.streamlit/secrets.toml`. An example configuration is included; `.env` is not automatically loaded by this app.
-- **DevSecOps:** copy `.env.example` to `.env` inside `autonomous-devsecops/`, then set `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. The loader reads only those supported AI settings.
+- **DevSecOps:** copy `.env.example` to `.env` inside `autonomous-devsecops/`, then set `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-3.1-flash-lite` and `GEMINI_API_KEY` (or configure Groq using `LLM_API_KEY`). The loader reads only those supported AI settings.
 
 Keep credentials on your own machine. `.gitignore` excludes real environment files, Streamlit secrets, virtual environments, uploaded workspaces, reports, scanner databases, runtime state, build outputs and archives. Only placeholder configuration files belong in Git.
 
@@ -109,9 +109,9 @@ The last command uses real scanners with an explicitly mocked model selector. It
 
 ## Limitations
 
-- Groq has request and token quotas. A live run can end partially even when the application handles its retry correctly. Completed evidence remains available, and a new key does not create a separate organization allowance.
-- Scanner coverage is finite: Semgrep uses four focused rules, Trivy supports selected dependency/configuration formats, and Gitleaks reports potential exposure rather than validating credentials. Zero findings are not proof of security.
-- C/C++ checks cover `gets` and unbounded string copy/concatenation patterns, not comprehensive memory safety. The AI cannot confirm exploitability or a physical root cause from scanner evidence alone.
+- Gemini and Groq have request and token quotas. A live run can end partially even when the application handles its retry correctly. Completed evidence remains available, and a new key does not create a separate organization allowance.
+- Scanner coverage is finite: Semgrep uses nine focused rules, Trivy supports selected dependency/configuration formats, and Gitleaks reports potential exposure rather than validating credentials. Zero findings are not proof of security.
+- C/C++ checks include unsafe strings, local use-after-free/delete, repeated deallocation and constant array bounds. They do not cover all aliases, branches, dynamic bounds or cross-function memory safety. The AI cannot confirm exploitability or a physical root cause from scanner evidence alone.
 - Telecom dropped-only data cannot establish success or drop rates without a complete attempted-call denominator. Recorded drop reasons are labels, not independently confirmed causes.
 - The dashboards are local demonstrations, not authenticated multi-user production services. Uploaded projects are not automatically deployed or repaired.
 - Runtime/image monitoring is limited to registered trusted applications. Hosted CI and every operating system combination have not been verified.

@@ -264,7 +264,7 @@ class FrontendTests(unittest.TestCase):
         import time
         at=self.app();choose(at,True);session=at.session_state['_dashboard']
         session.data['investigation']={'status':'partial','stop_reason':'provider_rate_limit','findings':[]}
-        with patch('ai.investigate.load_config'),patch.dict(os.environ,{'LLM_API_KEY':'test-only'}):
+        with patch('ai.investigate.load_config'),patch.dict(os.environ,{'LLM_PROVIDER':'groq','LLM_API_KEY':'test-only'}):
             page(at,'AI Investigation')
             widget(at,'checkbox','Authorize sending bounded sanitized project evidence to Groq. No raw source or secret values.').check().run()
             self.assertTrue(widget(at,'button','Start AI Investigation').disabled)
@@ -342,11 +342,21 @@ class FrontendTests(unittest.TestCase):
         report={'status':'partial','executive_summary':'Mocked provider failed after evidence collection.','provider_execution':'injected_test_provider','stop_reason':'provider_rate_limit','findings':[],
                 'tool_execution_trace':[{'sequence':1,'tool':'inspect_project','selection_source':'deterministic','execution_status':'completed','cached':False,'arguments':{},'evidence_ids':[]}],'coverage':{},'verification':{},'limitations':['mocked frontend test']}
         def worker(session,*args,**kwargs):session.data['investigation']=report;return report
-        with patch('ai.investigate.load_config'),patch.dict(os.environ,{'LLM_API_KEY':'test-only'}),patch('dashboard.cli',side_effect=worker) as run:
+        with patch('ai.investigate.load_config'),patch.dict(os.environ,{'LLM_PROVIDER':'groq','LLM_API_KEY':'test-only'}),patch('dashboard.cli',side_effect=worker) as run:
             page(at,'AI Investigation');self.assertTrue(widget(at,'button','Start AI Investigation').disabled)
             widget(at,'checkbox','Authorize sending bounded sanitized project evidence to Groq. No raw source or secret values.').check().run()
             widget(at,'button','Start AI Investigation').click().run();self.assertFalse(at.exception);self.assertTrue(at.warning)
             at.run();run.assert_called_once();self.assertTrue(at.dataframe)
+    def test_gemini_configuration_and_consent_are_provider_specific(self):
+        at=self.app();choose(at)
+        with patch('ai.investigate.load_config'),patch.dict(os.environ,{'LLM_PROVIDER':'gemini','LLM_MODEL':'gemini-3.1-flash-lite','GEMINI_API_KEY':'gemini-test-only'}):
+            page(at,'AI Investigation')
+            self.assertFalse(at.exception)
+            self.assertTrue(widget(at,'button','Start AI Investigation').disabled)
+            self.assertTrue(any('generativelanguage.googleapis.com' in x.value for x in at.caption))
+            widget(at,'checkbox','Authorize sending bounded sanitized project evidence to Google Gemini. No raw source or secret values.').check().run()
+            self.assertFalse(widget(at,'button','Start AI Investigation').disabled)
+
     def test_remediation_removed_and_old_navigation_recovers(self):
         at=self.app();choose(at,True)
         self.assertNotIn('Remediation',at.radio(key='section').options)

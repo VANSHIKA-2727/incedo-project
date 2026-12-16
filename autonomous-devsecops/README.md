@@ -1,6 +1,6 @@
 # Autonomous DevSecOps
 
-An investigation agent for authorized software projects. It gathers evidence through local security tools, lets a Groq model choose follow-up checks, verifies claims against the evidence and produces a readable PDF.
+An investigation agent for authorized software projects. It gathers evidence through local security tools, lets a Gemini or Groq model choose follow-up checks, verifies claims against the evidence and produces a readable PDF.
 
 The agent runs through LangGraph. Its next tool is selected by the model; application code checks the arguments and enforces scope, deadlines and output limits. A deterministic inspection starts the investigation. The model cannot supply shell commands or apply code changes through the dashboard.
 
@@ -27,15 +27,19 @@ gitleaks version
 
 The scanner runner resolves trusted executable directories (`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`). On Linux, install the executables in one of these directories. Python 3.14 and macOS Apple Silicon were used for local verification. POSIX process controls mean native Windows is unsupported; use a compatible Linux/WSL environment. Docker is optional for source analysis and is needed only for the controlled runtime backend.
 
-### Optional Groq configuration
+### Optional AI configuration
 
 ```sh
 cp .env.example .env
 ```
 
-Edit the ignored `.env` file locally and set `LLM_PROVIDER=groq`, a model available to your account as `LLM_MODEL`, and your key as `LLM_API_KEY`. The loader accepts only these supported AI settings. Do not paste a real key into a README or commit it.
+Edit the ignored `.env` file locally and set `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-3.1-flash-lite`, and your key as `GEMINI_API_KEY`. The loader accepts only these supported AI settings. Do not paste a real key into a README or commit it.
 
-Groq uses `https://api.groq.com/openai/v1`; the OpenAI Python package is the client library. Inspection, scanners and PDF export do not call an AI API. AI investigation requires explicit authorization to send bounded sanitized evidence. Raw source and detected secret values are excluded.
+Gemini uses `https://generativelanguage.googleapis.com/v1beta/openai/`; the OpenAI package is only the compatible client library. No OpenAI key is needed. Create a key at https://aistudio.google.com/apikey and check the project's usage tier. A free-tier model can incur charges on a paid-tier project; the application cannot enforce Google's billing tier. Google may use free-tier evidence to improve its products. Quotas still apply.
+
+For Groq, use `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-20b`, and `LLM_API_KEY`. Credentials are provider-specific; there is no automatic fallback. Restart Streamlit after editing `.env`. Existing shell settings override the file.
+
+Inspection, scanners and PDF export do not call an AI API. AI investigation requires explicit authorization to send bounded sanitized evidence. Raw source and detected secret values are excluded.
 
 ## How to use it
 
@@ -59,7 +63,7 @@ There is no built-in project selector or remediation page. Operations Monitoring
 | `ai/agent.py` | One bounded selector/tool/verification loop |
 | `ai/evidence.py`, `ai/verification.py` | Evidence registry, provider-safe projection and claim verification |
 | `backend/completion.py` | Shared completed/pending/failed checklist |
-| `backend/pdf_report.py` | Local PDF summary and technical appendix |
+| `backend/pdf_report.py` | Local PDF summary, remedies and technical notes |
 | `operations/` | Controlled runtime ownership, health, logs and metrics |
 
 ```mermaid
@@ -67,16 +71,16 @@ flowchart LR
     Input[ZIP or authorized directory] --> Scope[Scope and private snapshot]
     Scope --> Scan[Semgrep / Trivy / Gitleaks]
     Scope --> Agent[LangGraph agent]
-    Agent --> Model[Groq selects next tool]
+    Agent --> Model[Configured AI provider selects next tool]
     Model --> Agent
     Agent --> Scan
     Scan --> Evidence[Normalized redacted evidence]
     Evidence --> Verify[Evidence-based claim verification]
     Verify --> Checklist[Completion and pending work]
-    Checklist --> PDF[Summary PDF + technical appendix]
+    Checklist --> PDF[Short PDF + remedies]
 ```
 
-Semgrep has four local rules: Python SQL concatenation, JavaScript/TypeScript dynamic eval, and C/C++ `gets` and unbounded string copying/concatenation. Trivy checks supported dependency declarations and Dockerfiles; its vulnerability database may need internet access. Gitleaks scans directories using default rules plus an explicitly synthetic test rule, with redaction enabled. None of these local scanners needs an AI API key.
+Semgrep has nine local rules: Python SQL concatenation, JavaScript/TypeScript dynamic eval, C/C++ `gets`, unbounded strings, local use-after-free/delete, repeated free/delete without reassignment, and constant array out-of-bounds access. Trivy checks supported dependency declarations and Dockerfiles; its vulnerability database may need internet access. Gitleaks scans directories using default rules plus an explicitly synthetic test rule, with redaction enabled. None of these local scanners needs an AI API key.
 
 ## Limits and failure handling
 
@@ -88,7 +92,7 @@ Provider quotas remain external limits. A rate-limited investigation can retain 
 
 A scanner match is an observation, not proof of exploitation. C/C++ pattern checks are not a memory-safety audit. Runtime monitoring requires a registered trusted application and is not available for arbitrary uploaded projects. This local dashboard does not provide public authentication, tenant isolation or unrestricted remediation. The retained controlled remediation backend is for earlier CLI compatibility and tests; no dashboard action applies changes.
 
-PDF exports include current-project evidence only, with explicit bounds on lists/depth. Standard PDF fonts replace unsupported non-Latin glyphs with question marks. Full technical details are retained in the appendix rather than the executive summary.
+PDF exports include current-project evidence only, with explicit bounds on lists/depth. Standard PDF fonts replace unsupported non-Latin glyphs with question marks. The PDF is limited to 3-5 readable pages with a summary, up to six prioritized findings, remedies, and technical notes. Additional findings and full execution details remain in the dashboard; omissions are explicitly counted.
 
 ## Tests
 
@@ -104,10 +108,12 @@ Install the trusted test application's dependencies before running the full suit
 
 The first command runs deterministic tests, including explicitly mocked provider/runtime failures. Scanner verification runs real tools against controlled fixtures without executing their source. Agent-tool verification uses real scanners and a mocked model selector. Fixtures under `tests/fixtures/security/` intentionally contain insecure patterns and a synthetic secret marker.
 
-Most recent local verification: 143 tests passed; real scanner checks detected the expected Python/JavaScript and C/C++ patterns, preserved source hashes and omitted synthetic secret values. PDF summary ordering, evidence inclusion, redaction, caching and project isolation were tested and rendered pages were inspected.
+Most recent local verification: 155 tests passed; real memory-safety verification detected 12 expected C/C++ locations across use-after-free/delete, repeated deallocation and constant array bounds, with no matches in paired safe examples and unchanged source hashes. Existing scanner redaction and Python/JavaScript checks also passed. PDF summary ordering, evidence inclusion, redaction, caching and project isolation were tested and rendered pages were inspected.
 
-The last authorized live Groq trial retained two verified findings and exercised bounded waits, but ended at HTTP 429. It did not complete every check. The later required-tool guard was verified locally, not in another live call. Fresh live runtime containers and hosted CI were not run in that pass. These distinctions matter when presenting the results.
+The latest authorized Gemini fixture investigation completed all four scanner categories and verified all seven observations in seven model turns, with no pending findings or verification errors. The earlier Groq trial ended at HTTP 429. Live verification used sanitized synthetic-fixture evidence; it does not establish availability, quotas or correctness for every uploaded project. No runtime containers were created for these AI tests.
 
 The combined repository's workflow is at `../.github/workflows/devsecops.yml`. It runs from this application directory and keeps controlled insecure fixture verification separate from production gates. Font files under `static/` are bundled with their license, so the browser does not fetch fonts from an external service.
 
 CI test diagnostics include only test IDs, exception types and failure locations, never assertion values or source snippets. The trusted runtime uses a patched Alpine image and removes pip, setuptools and ensurepip after installing Flask because package installers are not needed at runtime. The security gate still blocks high, critical, unknown-severity and secret findings.
+
+Security investigations assess retained findings in bounded batches after required scans finish. Verified assessments are retained across model turns; incomplete or rejected batches remain pending rather than being reported as clean.

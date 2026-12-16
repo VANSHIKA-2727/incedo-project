@@ -42,15 +42,39 @@ class PDFTests(unittest.TestCase):
         text=''.join(p.extract_text() for p in PdfReader(io.BytesIO(ui.pdf_export(s))).pages)
         for value in ('19','https://example.org/advisory','WARNING','Evidence retained without source','Retry-after','60','provider_rate_limit'):self.assertIn(value,text)
 
-    def test_simple_summary_precedes_full_technical_appendix(self):
+    def test_simple_summary_precedes_bounded_technical_notes(self):
         s=ui.Session();s.select(ui.FIXTURES,'fixtures');self.addCleanup(s.clear)
         s.data['security']={'overall_status':'completed','scanner_results':[{'tool':'gitleaks','category':'secret','status':'completed_with_findings','finding_count':1,'command':['gitleaks','dir']}],'findings':[{'title':'Potential credential','file_path':'config.env','remediation_guidance':'Rotate and remove the credential.'}]}
         s.data['investigation']={'status':'partial','stop_reason':'provider_rate_limit','findings':[],
             'coverage':{'required_checks':['scan_security:secret'],'missing_checks':['scan_security:secret'],'unassessed_findings':1}}
         text=''.join(p.extract_text() for p in PdfReader(io.BytesIO(ui.pdf_export(s))).pages)
-        self.assertLess(text.index('Executive summary'),text.index('Technical appendix'))
+        self.assertLess(text.index('Executive summary'),text.index('Technical notes and coverage'))
         self.assertIn('Pending',text);self.assertIn('Rotate and remove',text)
-        self.assertGreater(text.index('Command:'),text.index('Technical appendix'))
+        self.assertGreater(text.index('Command:'),text.index('Technical notes and coverage'))
+
+    def test_large_report_stays_within_five_pages_and_counts_omissions(self):
+        import json
+        findings=[{'title':'Long finding '+str(i)+' '+('detail '*1000),'severity':'high','category':'sast',
+                   'file_path':'source/file'+str(i)+'.c','rule_id':'c-cpp-use-after-free'} for i in range(500)]
+        value={'overall_status':'partial','scanner_results':[],'findings':findings}
+        artifacts={'security-stress.json':{'mime':'application/json','body':json.dumps(value).encode()}}
+        reader=PdfReader(io.BytesIO(build_pdf('Large project',artifacts)))
+        self.assertLessEqual(len(reader.pages),5)
+        text=''.join(p.extract_text() for p in reader.pages)
+        for term in ('500 scanner observations','494 additional observations','Remedies and verification','single owner','Technical notes and coverage','full redacted observations'):
+            self.assertIn(term,text)
+
+    def test_ai_only_report_includes_observed_findings_and_specific_remedies(self):
+        import json
+        value={'status':'completed','provider_name':'gemini','findings':[{}],
+               'evidence':[{'kind':'security_finding','source':'semgrep','evidence_id':'ev_test',
+                    'data':{'category':'sast','severity':'high','rule_id':'c-cpp-double-free','start_line':6}}],
+               'local_component_details':{'ev_test':{'file_path':'unsafe.c'}}}
+        artifacts={'ai-investigation-test.json':{'mime':'application/json','body':json.dumps(value).encode()}}
+        reader=PdfReader(io.BytesIO(build_pdf('AI project',artifacts)))
+        text=''.join(p.extract_text() for p in reader.pages)
+        self.assertLessEqual(len(reader.pages),5)
+        for term in ('unsafe.c','c-cpp-double-free','Release each allocation once','gemini'):self.assertIn(term,text)
 
     def test_secret_redaction_before_export(self):
         s=ui.Session();s.select(ui.FIXTURES,'fixtures');self.addCleanup(s.clear)

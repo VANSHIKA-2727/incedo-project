@@ -280,6 +280,44 @@ class CompletionGuardTests(unittest.TestCase):
         self.assertEqual(report['status'],'completed');self.assertEqual(report['coverage']['missing_checks'],[])
         self.assertGreaterEqual(len(provider.selected),3)
         self.assertTrue(all(t['selection_source']=='llm' for t in report['tool_execution_trace'][1:]))
+    def test_seven_findings_are_assessed_in_batches_without_losing_prior_results(self):
+        class Provider:
+            def __init__(self):self.batches=[];self.closed=False
+            def close(self):self.closed=True
+            def select(self,messages,schemas,*args,**kwargs):
+                context=json.loads(messages[1]['content'])
+                missing=context['coverage']['missing_checks']
+                if missing:return {'tool':'scan_security','arguments':{'category':missing[0].split(':')[1]}}
+                self.assert_no_tools=not schemas
+                batch=json.loads(messages[-1]['content'])['assessment_batch']
+                self.batches.append(len(batch))
+                return {'report':{'findings':[{'kind':'security','evidence_ids':[r['evidence_id']],
+                    'claims':[{'evidence_id':r['evidence_id'],'path':['data','severity'],'value':r['data']['severity']}]} for r in batch], 'tool_calls':[]}}
+        provider=Provider()
+        def scanner(root,category,**kwargs):
+            findings=[{'category':category,'severity':'high','original_severity':'HIGH','rule_id':'test-'+str(i),
+                       'file_path':'fixture-'+str(i)+'.py','line':i+1} for i in range(7)] if category=='sast' else []
+            return {'tool':'test-scanner','category':category,'status':'completed_with_findings' if findings else 'completed_without_findings','findings':findings,'finding_count':len(findings)}
+        with patch('ai.agent.create_provider',return_value=provider),patch('ai.tools.scan_category',side_effect=scanner):
+            report=run_investigation(Scope.create(DEMO,'security'),authorized=True)
+        self.assertEqual(report['status'],'completed')
+        self.assertEqual(len(report['findings']),7)
+        self.assertEqual(report['coverage']['unassessed_findings'],0)
+        self.assertEqual(provider.batches,[3,3,1]);self.assertTrue(provider.assert_no_tools)
+        self.assertEqual(report['iterations'],7);self.assertTrue(provider.closed)
+
+    def test_verified_batches_do_not_accept_invented_claims(self):
+        from ai.agent import merge_verified
+        tools=Tools(Scope.create(DEMO,'security'))
+        ref=tools.registry.security({'category':'secret','severity':'high','original_severity':'HIGH'},'test')
+        valid={'findings':[{'kind':'security','evidence_ids':[ref],'claims':[{'evidence_id':ref,'path':['data','severity'],'value':'high'}]}],'tool_calls':[]}
+        accepted,errors=verify(valid,tools);self.assertFalse(errors)
+        invalid=copy.deepcopy(valid);invalid['findings'][0]['claims'][0]['value']='critical'
+        rejected,errors=verify(invalid,tools);self.assertTrue(errors)
+        retained=merge_verified(accepted,rejected)
+        self.assertEqual(retained,accepted)
+        self.assertEqual(len(merge_verified(retained,accepted)),1)
+
     def test_stubborn_early_stop_is_bounded_and_remains_partial(self):
         class Provider:
             calls=0

@@ -8,7 +8,7 @@ from langgraph.graph import StateGraph,START,END
 from langsmith import tracing_context
 from ai.evidence import AgentLimits,deadline,DeadlineExpired,utc
 from ai.tools import Tools
-from ai.provider import GroqProvider,ProviderError
+from ai.provider import create_provider,ProviderError
 from ai.verification import verify
 from scanners.findings import safe_text
 
@@ -31,6 +31,13 @@ and verified source deployment mapping. Never output arbitrary extra fields or n
 Use findings=[] when evidence is insufficient. tool_calls may be empty; any claims must use actual
 sequence/tool/cached fields from the trace. Recommendations and uncertainty are rendered from verified evidence.
 Do not disclose hidden reasoning. Select one tool per turn or finish with JSON.'''
+
+def merge_verified(previous,current):
+    """Keep independently verified assessments across bounded model batches."""
+    merged={(f['category'],tuple(sorted(f['supporting_evidence_ids']))):f for f in previous}
+    for finding in current:merged[(finding['category'],tuple(sorted(finding['supporting_evidence_ids'])))]=finding
+    return sorted(merged.values(),key=lambda f:f['priority']!='high')
+
 
 class State(TypedDict,total=False):
     iterations:int
@@ -58,17 +65,23 @@ def run_investigation(scope,*,provider=None,authorized=False,prepare_only=False,
         if not authorized:return {'route':'finish','stop_reason':'external_evidence_not_authorized'}
         if state['iterations']>=limits.iterations or len(tools.trace)>=limits.tool_calls or tools.remaining<.2:
             return {'route':'finish','stop_reason':'execution_limit_reached'}
+        assessed={ref for f in state['findings'] for ref in f['supporting_evidence_ids']}
+        pending=[r for ref,r in tools.registry.records.items() if r['kind'] in ('security_finding','operational_incident') and ref not in assessed]
+        assessment_only=scope.objective=='security' and not tools.coverage()['missing_checks']
         context={'scope':scope.public(),'coverage':tools.coverage(),'remaining_seconds':round(tools.remaining,2),
                  'assessed_evidence_ids':sorted({ref for f in state['findings'] for ref in f['supporting_evidence_ids']}),
                  'latest_tool':tools.trace[-1]['tool'] if tools.trace else None}
         messages=[{'role':'system','content':PROMPT},{'role':'user','content':json.dumps(context,separators=(',',':'))},*state['history'][-2:]]
+        if assessment_only:
+            messages.append({'role':'user','content':json.dumps({'assessment_batch':pending[:limits.page_size],
+                'pending_count':len(pending),'instruction':'Return the exact final JSON schema for this batch only. Assess every security_finding in this batch using its evidence_id and a matching scalar claim. Earlier verified assessments are retained; do not repeat them. Do not plan remediation or request more tools. Do not assert exploitability or confirmed causality.'},separators=(',',':'))})
         try:
-            if active_provider is None:active_provider=GroqProvider()
+            if active_provider is None:active_provider=create_provider()
             if provider is None and tools.coverage()['missing_checks']:
                 messages.append({'role':'user','content':'Required checks remain incomplete. Select one registered tool to gather missing evidence; do not produce a final report yet.'})
             with deadline(tools.remaining):
                 if provider is None:
-                    choice=active_provider.select(messages,tools.schemas(),limits,lambda:tools.remaining,require_tool=bool(tools.coverage()['missing_checks']))
+                    choice=active_provider.select(messages,[] if assessment_only else tools.schemas(),limits,lambda:tools.remaining,require_tool=bool(tools.coverage()['missing_checks']))
                 else:choice=active_provider.select(messages,tools.schemas(),limits,lambda:tools.remaining)
             if not isinstance(choice,dict) or (set(choice)!={'tool','arguments'} and set(choice)!={'report'}):raise ProviderError('malformed_provider_response')
             return {'choice':choice,'iterations':state['iterations']+1,'route':'verify' if 'report' in choice else 'execute'}
@@ -82,18 +95,21 @@ def run_investigation(scope,*,provider=None,authorized=False,prepare_only=False,
         return {'history':history[-4:]}
     async def verification(state):
         findings,errors=verify(state['choice']['report'],tools)
+        findings=merge_verified(state.get('findings',[]),findings)
         coverage=tools.coverage();assessed={ref for finding in findings for ref in finding['supporting_evidence_ids']}
         pending=[record for ref,record in tools.registry.records.items() if record['kind'] in ('security_finding','operational_incident') and ref not in assessed]
         # Coverage is a completion guard, not a fixed execution pipeline. The model still
         # selects each next tool, arguments and follow-up; no scanner runs automatically.
         needs_more=bool(coverage['missing_checks'] or pending)
+        previous_refs={ref for f in state.get('findings',[]) for ref in f['supporting_evidence_ids']}
+        made_progress=bool(assessed-previous_refs)
         budget=state['iterations']<limits.iterations and len(tools.trace)<limits.tool_calls and tools.remaining>1
         if needs_more and budget and state['coverage_feedback']<4:
             feedback={'finalization_deferred':True,'missing_required_checks':coverage['missing_checks'],
                       'unassessed_observation_count':len(pending),'observation_preview':pending[:limits.page_size],
                       'verification_errors':errors,
-                      'instruction':'Select a relevant next tool to complete missing coverage. Use list_findings/get_evidence to review observed findings. Do not invent findings or mark a skipped/failed check clean. Return one security finding per evidence record. Operational causes need actual health AND log evidence.'}
-            return {'findings':findings or state.get('findings',[]),'errors':errors,'coverage_feedback':state['coverage_feedback']+1,
+                      'instruction':'Complete missing checks or assess the next supplied batch. Earlier verified findings are retained. Do not invent findings or mark a skipped/failed check clean. Return one security finding per evidence record. Operational causes need actual health AND log evidence.'}
+            return {'findings':findings or state.get('findings',[]),'errors':errors,'coverage_feedback':0 if made_progress else state['coverage_feedback']+1,
                     'route':'select','history':state['history'][-3:]+[{'role':'user','content':json.dumps(feedback)}]}
         if errors and state['correction']<1 and budget:
             return {'findings':findings or state.get('findings',[]),'errors':errors,'correction':1,'route':'select',
@@ -121,7 +137,8 @@ def run_investigation(scope,*,provider=None,authorized=False,prepare_only=False,
     if reason in ('missing_provider_credentials','external_evidence_not_authorized') or (reason and reason.startswith('provider_') and len(tools.trace)==1):status='not_started' if reason=='external_evidence_not_authorized' else 'failed'
     return {'investigation_id':tools.investigation_id,'created_at':utc(),'project_id':scope.project_id,
         'scope':scope.public(),'local_scope':{'project_directory':str(scope.root),'container_id':scope.container_id,'image_id':scope.image_id},
-        'available_tools':[s['function']['name'] for s in tools.schemas()],'status':status,'stop_reason':reason,'provider_execution':'not_called' if prepare_only or not authorized else 'injected_test_provider' if provider is not None else 'live_groq_attempted',
+        'available_tools':[s['function']['name'] for s in tools.schemas()],'status':status,'stop_reason':reason,'provider_execution':'not_called' if prepare_only or not authorized else 'injected_test_provider' if provider is not None else 'live_'+getattr(active_provider,'name','provider')+'_attempted',
+        'provider_name':getattr(active_provider,'name',None),'provider_model':getattr(active_provider,'model',None),
         'provider_usage':getattr(active_provider,'usage',{}),'provider_rate_limits':state.get('provider_rate_limits',{}),'iterations':state['iterations'],'elapsed_seconds':round(time.monotonic()-tools.started,3),'limits':asdict(limits),
         'executive_summary':f"{len(state['findings'])} verified structured findings; investigation {status}.",
         'findings':state['findings'],'verification':{'status':'rejected_claims' if errors else 'structured_claims_checked','errors':errors,

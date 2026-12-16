@@ -7,6 +7,7 @@ import streamlit as st
 import dashboard as ui
 from ai.investigate import load_config
 from ai.evidence import AgentLimits
+from ai.provider import provider_settings,ProviderError
 from backend.completion import completion_rows
 from scanners.image_scan import scan_demo_image
 from operations.docker_runtime import build_demo
@@ -118,14 +119,14 @@ def investigation_view(report):
     st.text('Collected: '+str(report.get('created_at','timestamp unavailable')))
     if status!='completed':
         reason=report.get('stop_reason','No completion reason supplied.')
-        labels={'provider_rate_limit':'Groq returned HTTP 429: an account/model request or token allowance was reached. Collected evidence is retained; AI coverage remains incomplete.',
+        labels={'provider_rate_limit':'The AI provider returned HTTP 429: an account/model request or token allowance was reached. Collected evidence is retained; AI coverage remains incomplete.',
                 'coverage_incomplete':'The model left required checks or observations unfinished. Results are partial.',
                 'execution_limit_reached':'The configured time, tool-call or model-turn limit was reached.',
                 'unsupported_findings_rejected':'Unsupported model conclusions were rejected. Only verified findings are shown.'}
         st.warning(labels.get(reason,'This investigation is incomplete: '+reason))
         if reason=='provider_rate_limit':
-            st.caption('Each investigation can make several model calls. Repeated investigations share your Groq organization allowance. Waiting helps short-window limits; daily limits require their reset. A new key does not create a separate organization quota.')
-            st.markdown('[Check Groq limits](https://console.groq.com/settings/limits)')
+            st.caption('Each investigation can make several model calls. Repeated investigations share your provider account or project allowance. Waiting helps short-window limits; daily limits require their reset. A new key does not create a separate project or organization quota.')
+            st.markdown('[Check Gemini limits](https://aistudio.google.com/usage)' if report.get('provider_name')=='gemini' or report.get('provider_execution')=='live_gemini_attempted' else '[Check Groq limits](https://console.groq.com/settings/limits)')
             if report.get('provider_rate_limits'):table([report['provider_rate_limits']])
     findings=report.get('findings',[])
     if not findings:st.info('No conclusions passed verification. This is not a secure or healthy result.')
@@ -232,10 +233,10 @@ elif section=='Security Analysis':
     require_project();st.write('Run the existing local scanners against a bounded private snapshot. Secret values are redacted before display.')
     with st.expander('Scanner guide'):
         table([
-        {'Tool':'Semgrep','Used for':'Code security','Runs':'Local executable · no API key','Scope':'Four focused Python, JavaScript/TypeScript and C/C++ rules'},
+        {'Tool':'Semgrep','Used for':'Code security','Runs':'Local executable · no API key','Scope':'Nine focused Python, JavaScript/TypeScript and C/C++ rules'},
         {'Tool':'Trivy','Used for':'Dependencies + Dockerfile configuration','Runs':'Local executable · public vulnerability database downloads','Scope':'Supported manifests/lockfiles and Dockerfiles; owned images in the runtime demo'},
         {'Tool':'Gitleaks','Used for':'Potential exposed secrets','Runs':'Local executable · no API key','Scope':'Configured local rules; redacted directory scan, not Git history'}])
-    st.caption('Local scanners. AI review is optional and uses Groq.')
+    st.caption('Local scanners. AI review is optional and uses your configured provider.')
     with st.expander('Check scanner installation'):
         if st.button('Check installed scanner versions'):
             health=execute('Checking trusted scanner versions',ui.scanner_health)
@@ -253,7 +254,7 @@ elif section=='Security Analysis':
     if report:
         st.success('Scan results are ready and shared with Overview and Reports. Review coverage below before drawing conclusions.')
         languages=report.get('project_metadata',{}).get('languages',[])
-        if set(languages)&{'C','C/C++','C++'}:st.info('C/C++ coverage checks gets and unbounded string-copy/concatenation patterns only. It does not establish overall memory safety or replace compiler analysis.')
+        if set(languages)&{'C','C/C++','C++'}:st.info('C/C++ checks include unsafe strings, local use-after-free/delete, repeated free/delete and constant array bounds. Complex aliases, cross-function lifetimes and dynamic bounds are not comprehensively covered. Use compiler analysis and sanitizers for trusted code.')
         links=st.columns(2)
         with links[0]:navigate('See scan summary','Overview','scan_to_overview')
         with links[1]:navigate('Continue to AI review (optional)','AI Investigation','scan_to_ai')
@@ -361,13 +362,17 @@ elif section=='AI Investigation':
     require_project()
     try:
         load_config();import os
-        available=bool(os.getenv('LLM_API_KEY'));model=ui.clean(os.getenv('LLM_MODEL','openai/gpt-oss-20b'))
-    except (ValueError,OSError):available=False;model='Not configured'
-    st.caption('API endpoint: https://api.groq.com/openai/v1 · used only after your authorization. The OpenAI Python package is the client library; requests go to Groq, not OpenAI.')
-    st.caption('Groq configuration: '+('Available' if available else 'Missing')+' · model: '+model)
+        settings=provider_settings();label=settings['label'];model=ui.clean(settings['model'])
+        available=bool(os.getenv(settings['key']))
+    except (ValueError,OSError,ProviderError):available=False;model='Not configured';label='AI provider';settings={}
+    st.caption('API endpoint: '+settings.get('endpoint','Not configured')+' · used only after your authorization.')
+    st.caption(label+' configuration: '+('Available' if available else 'Missing '+settings.get('key','configuration'))+' · model: '+model)
+    if settings.get('name')=='gemini':
+        st.caption('Use a Google AI Studio API key from a project on the Free tier to avoid paid calls. Free-tier evidence may be used to improve Google products; quotas still apply.')
+        st.markdown('[Create Gemini API key](https://aistudio.google.com/apikey) · [Check API usage and tier](https://aistudio.google.com/usage)')
     st.write('One existing LangGraph agent selects tools dynamically. Completed calls appear only after the backend returns.')
     objective=st.selectbox('Investigation objective',['security','full','operations'] if s.kind=='demo' and s.data.get('runtime_target') else ['security'])
-    st.info('AI reviews evidence and can select follow-up checks. It does not automatically change your code. Groq quotas and network time can limit completion.')
+    st.info('AI reviews evidence and can select follow-up checks. It does not automatically change your code. Provider quotas and network time can limit completion.')
     seconds=st.slider('Investigation time limit (seconds)',30,300,180,step=30)
     st.caption('Scope: selected project only'+(' · existing owned runtime bound' if s.kind=='demo' and s.data.get('runtime_target') else ' · runtime unavailable'))
     if st.checkbox('Show technical execution details',value=False):
@@ -377,10 +382,10 @@ elif section=='AI Investigation':
         table([{'tool':item['function']['name'],'description':item['function']['description']} for item in catalog.schemas()])
         st.caption('Binary presence is not a successful scan. Each execution reports its actual status.')
         st.json(catalog.capabilities)
-    consent=st.checkbox('Authorize sending bounded sanitized project evidence to Groq. No raw source or secret values.',key=s.generation+'ai_consent')
+    consent=st.checkbox('Authorize sending bounded sanitized project evidence to '+label+'. No raw source or secret values.',key=s.generation+'ai_consent_'+settings.get('name','none'))
     cooldown=ui.cooldown_remaining(s)
-    if cooldown:st.warning(f'Groq cooldown: {cooldown} seconds remaining. Existing evidence is available below. Refresh after the cooldown.')
-    new_run=st.checkbox('Start a new investigation (uses Groq quota)',value=False) if s.data.get('investigation') else True
+    if cooldown:st.warning(f'Provider cooldown: {cooldown} seconds remaining. Existing evidence is available below. Refresh after the cooldown.')
+    new_run=st.checkbox('Start a new investigation (uses '+label+' quota)',value=False) if s.data.get('investigation') else True
     if st.button('Start AI Investigation',type='primary',disabled=not available or not consent or bool(cooldown) or not new_run):execute('Running live autonomous investigation',lambda:ui.cli(s,'investigate',objective=objective,seconds=seconds,authorized=consent))
     with st.expander('Load an existing investigation for this project'):
         paths=ui.histories(s)
@@ -409,7 +414,7 @@ elif section=='Reports':
             a.metric('Observed findings',len(scan.get('findings',[])))
             b.metric('Scan coverage',scan.get('overall_status','unavailable').title())
             table(scan.get('scanner_results',[]),['tool','category','status','finding_count','reason'])
-            if len(scan.get('findings',[]))>100:st.caption('Showing the first 100 findings here. Search all findings in Security Analysis; the PDF includes the full bounded finding list.')
+            if len(scan.get('findings',[]))>100:st.caption('Showing the first 100 findings here. Search all findings in Security Analysis; the short PDF includes priority findings and counts the remainder.')
             for finding in scan.get('findings',[])[:100]:
                 with st.expander(str(finding.get('title') or finding.get('rule_id') or 'Finding')):
                     table([{k:finding.get(k) for k in ('severity','file_path','start_line','rule_id','vulnerability_id','package_name','affected_version','fixed_version')}])
@@ -418,7 +423,7 @@ elif section=='Reports':
         if investigation:investigation_view(investigation)
         st.caption('Included evidence: '+', '.join(name.rsplit('-',1)[0].replace('-',' ') for name in reports))
         st.subheader('Project report')
-        st.write('A readable PDF of the evidence collected for this project: scan outcomes, findings, coverage and available investigation or verification results.')
+        st.write('A 3-5 page PDF with scan outcomes, priority findings, practical remedies, completed and pending work, and concise technical notes. Additional findings remain searchable in Security Analysis.')
         body=execute('Preparing PDF',lambda:ui.pdf_export(s))
         if body:
             st.download_button('Download PDF report',body,file_name='project-security-report.pdf',mime='application/pdf',type='primary',on_click='ignore')

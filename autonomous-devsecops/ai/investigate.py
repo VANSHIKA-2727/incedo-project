@@ -19,7 +19,7 @@ def load_config():
     for line in path.read_text().splitlines():
         if not line.strip() or line.lstrip().startswith('#') or '=' not in line:continue
         name,value=line.split('=',1);name=name.strip()
-        if name in ('LLM_PROVIDER','LLM_MODEL','LLM_API_KEY'):
+        if name in ('LLM_PROVIDER','LLM_MODEL','LLM_API_KEY','GEMINI_API_KEY'):
             value=value.strip()
             if len(value)>=2 and value[0]==value[-1] and value[0] in ('"',"'"):value=value[1:-1]
             os.environ.setdefault(name,value)
@@ -72,7 +72,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project',required=True);parser.add_argument('--objective',choices=('full','security','operations'),default='full')
     parser.add_argument('--container',help='Existing registered full 64-character container ID; never creates containers')
-    parser.add_argument('--pipeline-report');parser.add_argument('--allow-external',action='store_true',help='Authorize bounded sanitized evidence transfer to Groq')
+    parser.add_argument('--pipeline-report');parser.add_argument('--allow-external',action='store_true',help='Authorize bounded sanitized evidence transfer to the configured AI provider')
     parser.add_argument('--prepare-only',action='store_true',help='Inspect scope without any provider call')
     parser.add_argument('--max-iterations',type=int,default=12);parser.add_argument('--max-tool-calls',type=int,default=20)
     parser.add_argument('--max-seconds',type=int,default=300)

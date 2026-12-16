@@ -268,10 +268,10 @@ def report_artifacts(session):
 
 def pdf_export(session):
     """Cache only this session's current, redacted evidence; changes invalidate it."""
-    from backend.pdf_report import build_pdf
+    from backend.pdf_report import build_pdf,FORMAT_VERSION
     artifacts=report_artifacts(session)
     if not artifacts:return None
-    identity=hashlib.sha256(session.generation.encode()+b''.join(
+    identity=hashlib.sha256(FORMAT_VERSION.encode()+session.generation.encode()+b''.join(
         name.encode()+item['body'] for name,item in artifacts.items())).hexdigest()
     cached=session.data.get('_pdf_export')
     if cached and cached['identity']==identity:return cached['body']
@@ -385,7 +385,7 @@ def cli(session,action,**params):
     if not session.project:raise DashboardError('Select a project first.')
     command=[sys.executable,'-m']
     if action=='investigate':
-        if cooldown_remaining(session):raise DashboardError('Groq requested a cooldown. Wait '+str(cooldown_remaining(session))+' seconds before starting another investigation.')
+        if cooldown_remaining(session):raise DashboardError('The AI provider requested a cooldown. Wait '+str(cooldown_remaining(session))+' seconds before starting another investigation.')
         objective=params.get('objective','security')
         if objective not in ('security','full','operations') or params.get('authorized') is not True:raise DashboardError('Authorize sanitized evidence transfer before starting AI.')
         seconds=params.get('seconds',180)
@@ -413,7 +413,7 @@ def cli(session,action,**params):
         prefix='Actual deterministic capture: ';timeout=100
     else:raise DashboardError('Unsupported dashboard worker action.')
     env=restricted_environment(Path.home())
-    for name in ('LLM_PROVIDER','LLM_MODEL','LLM_API_KEY'):
+    for name in ('LLM_PROVIDER','LLM_MODEL','LLM_API_KEY','GEMINI_API_KEY'):
         if os.getenv(name):env[name]=os.environ[name]
     with tempfile.TemporaryFile() as output:
         try:result=subprocess.run(command,cwd=ROOT,env=env,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.DEVNULL,timeout=timeout,check=False)
