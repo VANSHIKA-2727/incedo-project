@@ -41,3 +41,8 @@ htmlcov/
 # Private engineering review material
 /audit/
 /network-ai-analytics/docs/FINAL_VALIDATION.md
+
+# Paused cloud-deployment preparation and local performance studies
+/deployment/
+/suite/PERFORMANCE.md
+/suite/benchmark*.py

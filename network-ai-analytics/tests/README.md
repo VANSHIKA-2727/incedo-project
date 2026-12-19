@@ -7,7 +7,7 @@ Run from `network-ai-analytics/`. Tests map to Problem Statement 2: collect/rece
 .venv/bin/python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v
 ```
 
-Current inventory: 288 methods. No Gemini key or external probes are needed. One real-counter case selects macOS `lo0`; Linux CI skips it rather than treating an unavailable interface as a successful measurement. Other OS/transport boundary cases use mocks. The optional benchmark is not a unittest or a timing gate.
+Current inventory: 290 methods. No Gemini key or external probes are needed. One real-counter case selects macOS `lo0`; Linux CI skips it rather than treating an unavailable interface as a successful measurement. Other OS/transport boundary cases use mocks. The optional benchmark is not a unittest or a timing gate.
 
 ## File inventory
 
@@ -85,3 +85,11 @@ Each entry states its expected contract. “Real” means actual local code/tool
 - Twelve labelled synthetic scenarios test configured rules; they do not estimate field precision/recall. Threshold tuning needs representative labelled captures before operational claims.
 - Mocked Gemini tests verify validation and transport contracts, not model availability or perfect semantic truth. A live report can still fail closed; unsupported prose is not semantically proven safe by finite guards.
 - No obsolete test file or deletion candidate was established. The optional benchmark is correctly separate from regression tests. No tests or application behaviour were changed for this documentation review.
+
+### `test_result_reuse.py`
+
+- **Category:** workflow/invalidation and hosted-boundary regression; Problem Statement 2.
+- **Purpose/scenarios:** unchanged results reuse without recomputation, changed settings produce a fresh analysis, modified outputs are rejected and hosted collection is blocked before interface discovery.
+- **Execution:** `.venv/bin/python -m unittest discover -s tests -p 'test_result_reuse.py' -v`
+- **Expected:** numerically valid current results only; no overwrite collision or unauthorized live collection.
+- **Prerequisites/classification:** real local synthetic pipeline; mocked environment/discovery; no model or external probe.

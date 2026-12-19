@@ -50,6 +50,7 @@ def clean(value,key=None):
     return value
 
 def authorized_local(value):
+    if os.getenv('SUITE_HOSTED')=='1':raise DashboardError('Hosted mode supports authorized ZIP uploads only.')
     root=Path(os.getenv('DEVSECOPS_PROJECTS_ROOT',str(ROOT.parent))).expanduser().resolve(strict=True)
     if root in (Path('/'),Path.home(),Path('/Users'),Path('/private'),Path('/tmp')):raise DashboardError('Choose a dedicated projects root, not a host-wide directory.')
     path=validate_project(value)
@@ -286,6 +287,7 @@ def pdf_export(session):
 
 
 def require_demo(session):
+    if os.getenv('SUITE_HOSTED')=='1':raise DashboardError('Hosted runtime and Docker actions are disabled.')
     if session.kind!='demo' or session.project!=DEMO.resolve():raise DashboardError('Runtime actions require the trusted local demo directory.')
 
 def inspect(session):
@@ -496,6 +498,7 @@ def execute_proposal(session):
 
 
 def pipeline_options(session):
+    if os.getenv('SUITE_HOSTED')=='1':return []
     # Local CI reports are offered only when their source scope includes this project.
     folder=ROOT/'reports/ci-local'
     if not folder.exists() or folder.is_symlink():return []

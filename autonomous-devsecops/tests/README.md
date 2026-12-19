@@ -7,7 +7,7 @@ Run from `autonomous-devsecops/`. Tests map to Problem Statement 3 and its imple
 .venv/bin/python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v
 ```
 
-Current inventory: 164 methods. No provider key is needed for unittest. Install Semgrep for the real memory-pattern regression; without it that method explicitly skips. CI installs all three scanners and separately verifies insecure fixtures. No vulnerable fixture is executed. Real Docker acceptance below is opt-in, not part of unittest.
+Current inventory: 165 methods. No provider key is needed for unittest. Install Semgrep for the real memory-pattern regression; without it that method explicitly skips. CI installs all three scanners and separately verifies insecure fixtures. No vulnerable fixture is executed. Real Docker acceptance below is opt-in, not part of unittest.
 
 ## File inventory
 
@@ -158,3 +158,11 @@ Each entry states its expected contract. “Real” means actual local code/tool
 - Real Semgrep regression covers twelve labelled local lifetime/bounds patterns, not alias analysis, all branches, dynamic bounds or overall C/C++ memory safety. Adapter mocks do not prove current advisory databases are available; use the real verification scripts separately.
 - Mocked agent tests establish routing/verification contracts, not live autonomy. Full provider behaviour, long sessions and fault combinations remain bounded acceptance tasks.
 - No redundant or obsolete file was established for deletion. No application functionality or test behaviour was changed by this inventory review.
+
+### `test_hosted_mode.py`
+
+- **Category:** hosted authorization boundary; Problem Statement 3 deployment/integration support.
+- **Purpose/scenarios:** server path selection, Docker runtime and local CI discovery are unavailable in hosted mode, before filesystem/runtime access.
+- **Execution:** `.venv/bin/python -m unittest discover -s tests -p 'test_hosted_mode.py' -v`
+- **Expected:** paths/runtime fail closed and local CI choices remain empty.
+- **Prerequisites/classification:** real guards with mocked environment/filesystem validator; no Docker or model requests.

@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
-from backend.engine import analytics_report
+from backend.engine import analytics_report, ROOT
 from backend.evidence import EvidenceStore, ROLES, _Stream, identity, require
 
 COLUMNS = ('drop_id', 'timestamp', 'operator', 'calling_number', 'called_number',
@@ -61,7 +61,10 @@ def template(mode):
 
 
 def selection_key(content_hash, mode, complete, synthetic):
-    return hashlib.sha256(json.dumps([content_hash, mode, complete, synthetic]).encode()).hexdigest()
+    implementation=hashlib.sha256()
+    for path in (ROOT/'build/call_analytics',Path(__file__),ROOT/'backend/evidence.py'):
+        implementation.update(path.read_bytes() if path.is_file() else b'unavailable')
+    return hashlib.sha256(json.dumps([content_hash,mode,complete,synthetic,implementation.hexdigest()]).encode()).hexdigest()
 
 
 def invalidate(state, key):
@@ -141,13 +144,15 @@ def _safe_csv(source, target):
 
 class Analysis:
     """One current dataset. Owns the C context and all temporary analytics files."""
-    def __init__(self, source, mode='dropped-only', complete=False, synthetic=False, *, export_all=False):
+    def __init__(self, source, mode='dropped-only', complete=False, synthetic=False, *, export_all=False, progress=None):
         self.resources = ExitStack()
         self.closed = False
         self.groups = {}
         try:
+            if progress:progress('Running C validation, analytics and complete output serialization')
             path, provenance = self.resources.enter_context(analytics_report(
                 source, mode, complete, report_formats='all' if export_all else 'json'))
+            if progress:progress('Validating all analytical groups and preparing bounded views')
             self.store = EvidenceStore(path, provenance, synthetic)
             self.overview = self.store.overall()
             self.limitations = self.store.limitations()['limitations']
@@ -166,12 +171,12 @@ class Analysis:
             raise
 
     @classmethod
-    def uploaded(cls, name, content, mode='dropped-only', complete=False, synthetic=False):
+    def uploaded(cls, name, content, mode='dropped-only', complete=False, synthetic=False, *, progress=None):
         check_upload(name, len(content))
         with tempfile.TemporaryDirectory(prefix='telecom-upload-') as directory:
             source = Path(directory) / 'input.csv'
             source.write_bytes(content)
-            return cls(source, mode, complete, synthetic)
+            return cls(source, mode, complete, synthetic, progress=progress)
 
     def grouped(self, dimension, limit=5, filters=None):
         require(type(limit) is int and 1 <= limit <= 20)

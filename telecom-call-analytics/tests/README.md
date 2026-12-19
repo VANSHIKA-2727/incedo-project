@@ -9,7 +9,7 @@ sh tests/run_tests.sh --sanitize
 .venv/bin/python -m unittest discover -s tests -p 'test_a*.py' -v
 ```
 
-The Python pattern is intentional: `test_cli.py` is a standalone subprocess script and must not be imported by generic unittest discovery. Current Python inventory: 37 methods; the original-data dashboard test skips on a fresh checkout without the private CSV. C/CLI assertions are separate from this count. Run commands below with the venv on PATH when a runner invokes `python3`.
+The Python pattern is intentional: `test_cli.py` is a standalone subprocess script and must not be imported by generic unittest discovery. Current Python inventory: 38 methods; the original-data dashboard test skips on a fresh checkout without the private CSV. C/CLI assertions are separate from this count. Run commands below with the venv on PATH when a runner invokes `python3`.
 
 ## File inventory
 
@@ -221,3 +221,11 @@ Each entry states its expected contract. “Real” means actual local code/tool
 Provide the original `data/dropped_call_records.csv` locally; do not commit it. `verify_full_analytics.sh` checks its expected fingerprint and builds the optimized inspector. Then run the reference oracle. For full reporting create `reports/` first. `run_tests.sh --sanitize --full` coordinates the full checks. `verify_library.py --sanitize` checks the sanitized archive after the sanitizer build. `audit_ai_report.py` instead accepts a compatible CSV and an already generated local AI report; it never requests a model.
 
 C files are normally executed through their listed runner, which supplies all translation units and fault macros. The runner source contains the exact compile/link command for each binary, so a single C case can be rebuilt independently without guessing flags. Fault hooks have no standalone main. No tests were added, removed or changed by this documentation review.
+
+### `test_analysis_performance.py`
+
+- **Category:** evidence-validation regression; Problem Statement 1 C-to-AI boundary.
+- **Purpose/scenarios:** generate thirty distinct groups and corrupt counts/UTF-8 beyond the twenty retained groups. Every group must still be rejected when invalid; bounded retention must not weaken validation.
+- **Execution:** `.venv/bin/python -m unittest discover -s tests -p 'test_analysis_performance.py' -v`
+- **Expected:** corrupt discarded groups raise validation errors.
+- **Prerequisites/classification:** real compiled C, synthetic temporary CSV/JSON; no provider.

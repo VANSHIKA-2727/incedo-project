@@ -1,5 +1,6 @@
 """Network Intelligence — local, guided dashboard over the existing Python pipeline."""
 import html
+import os
 import json
 from pathlib import Path
 import pandas as pd
@@ -11,6 +12,7 @@ from ui.workflow import Workspace,Options,provisional_rows,filtered_events,event
 from ui.charts import time_chart,correlation_chart
 
 st.set_page_config(page_title='Network Intelligence',page_icon=':material/network_check:',layout='wide')
+if os.getenv('SUITE_ACTIVE')=='1':st.markdown('<style>.stApp,h1,h2,h3{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}</style>',unsafe_allow_html=True)
 PAGES=['Overview','Data Collection','Analytics','Anomalies','AI Reports','Report Preview']
 if 'workspace' not in st.session_state:st.session_state.workspace=Workspace()
 w=st.session_state.workspace
@@ -158,7 +160,10 @@ def live_panel():
 def collection():
     st.title('Data Collection');st.write('Collect measurements here, then run one analysis to prepare statistics and anomaly evidence.')
     if w.active():live_panel();return
-    source=st.radio('Data source',['Live Monitoring','Historical CSV'],index=1 if w.source=='Historical CSV' else 0,horizontal=True,key='source_choice')
+    hosted=os.getenv('SUITE_HOSTED')=='1'
+    if hosted:st.info('Hosted environment: upload measurements from your own machine. This server cannot monitor your laptop; live collection and probes are disabled.')
+    sources=['Historical CSV'] if hosted else ['Live Monitoring','Historical CSV']
+    source=st.radio('Data source',sources,index=0 if hosted else (1 if w.source=='Historical CSV' else 0),horizontal=True,key='source_choice')
     if source=='Live Monitoring':
         st.caption('Measures this computer and one selected network interface. It does not directly monitor telecom operator infrastructure.')
         interfaces=[i for i in collector.discover_interfaces() if i['available'] and i['is_up'] and i['counter_available']]

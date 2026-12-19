@@ -36,6 +36,7 @@ class SessionConfig:
     interface_selection:str='explicit'
 
     def validate(self):
+        if os.getenv('SUITE_HOSTED')=='1':raise ValueError('Hosted collection is disabled. Upload historical CSV measurements collected on the intended host.')
         if self.interface_selection not in ('explicit','macos_wifi'):raise ValueError('Invalid interface selection method')
         for name,low,high in (('interval',1,60),('duration',1,1800),('probe_timeout',.2,2)):
             value=getattr(self,name)

@@ -1,4 +1,4 @@
-# Incedo projects
+# Intelligent Network & DevSecOps Suite
 
 Three local applications share this repository. Each has its own dependencies, tests and Streamlit dashboard. Use a separate virtual environment for each project.
 
@@ -7,6 +7,21 @@ Three local applications share this repository. Each has its own dependencies, t
 | [Telecom Call Analytics](telecom-call-analytics/README.md) | Validate call-log CSVs, calculate statistics in C11 and export PDF reports with optional Groq investigation | `http://127.0.0.1:8501` |
 | [Network Analytics](network-ai-analytics/README.md) | Collect interface counters or upload metrics, validate measurements, detect anomalies and prepare Gemini reports | `http://127.0.0.1:8510` |
 | [Autonomous DevSecOps](autonomous-devsecops/README.md) | Inspect authorized source, run Semgrep/Trivy/Gitleaks, investigate evidence and export a concise PDF | `http://127.0.0.1:8508` |
+
+
+## Unified application
+
+Set up each project below, then from the repository root run:
+
+```sh
+make -C telecom-call-analytics
+network-ai-analytics/.venv/bin/python -m pip install -r suite/requirements.txt
+network-ai-analytics/.venv/bin/python -m suite.launch
+```
+
+Open **http://127.0.0.1:8620** for Home, Telecom Intelligence, Network Intelligence and Autonomous DevSecOps. Module sessions stay isolated in their original processes and environments. Stop monitoring before closing the tab or stopping the suite. Standalone commands below still work.
+
+See the [suite operating guide](suite/README.md) for navigation, process isolation and hosted-mode limits. This repository runs locally; no cloud deployment is configured.
 
 ## Setup
 
@@ -65,6 +80,14 @@ Uploaded projects are statically inspected and never installed, built or execute
 
 ```mermaid
 flowchart TD
+    Browser[Unified homepage / one local URL] --> Gateway[HTTP and WebSocket gateway]
+    Gateway --> TelecomUI[Telecom process]
+    Gateway --> NetworkUI[Network process]
+    Gateway --> DevUI[DevSecOps process]
+    TelecomUI --> C
+    NetworkUI --> V
+    DevUI --> Scope
+
     CSV[Call-log CSV] --> C[C11 parser, validator and analytics]
     C --> T[Telecom Python evidence/tools]
     T --> TP[Local PDF]

@@ -51,9 +51,11 @@ class Workspace:
     busy:bool=False
     last_error:str|None=None
     generation:int=0
+    _analysis_signature:str|None=None
     lock:object=field(default_factory=threading.RLock,repr=False)
     def active(self):return bool(self.live and self.live.is_alive())
     def invalidate(self):
+        self._analysis_signature=None
         self.analytics=None;self.anomalies=None;self.ai_report=None;self.rows=[]
         self.artifacts={k:v for k,v in self.artifacts.items() if k=='raw_csv'}
         self.generation+=1
@@ -128,9 +130,24 @@ class Workspace:
             if self.busy or self.active() or not self.raw_path:raise p.ValidationError('Finish collection and select a dataset before analysis.')
             self.busy=True
         try:
-            self.download('raw_csv')
+            raw=self.download('raw_csv')
+            metadata=Path(self.metadata_path).read_bytes() if self.metadata_path else b''
+            implementation=b''.join(Path(module.__file__).read_bytes() for module in (p,a,d))+Path(__file__).read_bytes()
+            detection_config=self.options.detection()
+            digest=hashlib.sha256()
+            for piece in (raw,metadata,self.options.fingerprint().encode(),json.dumps(detection_config,sort_keys=True).encode(),implementation):digest.update(piece)
+            signature=digest.hexdigest()
+            if self._analysis_signature==signature and self.analytics and self.anomalies:
+                for kind in ('processed_csv','data_quality_json','analytics_json','anomaly_json'):
+                    self.download(kind)
+                progress('Reusing verified results for unchanged input and settings')
+                return
             self.stage='Validating';progress('Validating measurements')
-            validated=self.validation or self.validate();self.dataset_id=validated['quality']['dataset_id'];self.invalidate()
+            # A selected validation may already have been exported. Revalidate
+            # with a new processing ID instead of overwriting its sealed outputs.
+            exported=self.validation and (self.storage_root/'data/processed'/('processing_'+self.validation['quality']['processing_id']+'_processed.csv')).exists()
+            validated=self.validate() if exported or self.metadata_path else (self.validation or self.validate())
+            self.dataset_id=validated['quality']['dataset_id'];self.invalidate()
             outputs=p.export_processed(validated,self.storage_root/'data/processed',self.storage_root/'reports');self.artifacts['raw_csv']['dataset_id']=self.dataset_id
             for key,path in outputs.items():
                 if path:self.register(key,path)
@@ -139,11 +156,12 @@ class Workspace:
             self.analytics=analytical;path=a.export_analytics(analytical,self.storage_root/'reports');self.register('analytics_json',path)
             self.rows=a.load_processed(outputs['processed_csv'],outputs['data_quality_json'],self.metadata_path)['rows']
             progress('Evaluating anomaly rules')
-            self.anomalies=d.detect_anomalies(outputs['processed_csv'],outputs['data_quality_json'],self.metadata_path,path,self.options.detection(),self.options.probe_target_alias)
+            self.anomalies=d.detect_anomalies(outputs['processed_csv'],outputs['data_quality_json'],self.metadata_path,path,detection_config,self.options.probe_target_alias)
             path=d.export_anomalies(self.anomalies,self.storage_root/'reports');self.register('anomaly_json',path)
             progress('Preparing results')
             load_source_reports(self.artifacts['analytics_json']['path'],self.artifacts['anomaly_json']['path'],outputs['data_quality_json'],self.metadata_path)
             self.stage='Completed with limitations' if validated['quality']['status']!='completed' or self.anomalies['status']!='completed' else 'Analysis complete'
+            self._analysis_signature=signature
             self.last_error=None
         except Exception:
             self.stage='Failed';self.last_error='Analysis could not finish. Completed earlier outputs are preserved; check the validation summary and retry.';raise

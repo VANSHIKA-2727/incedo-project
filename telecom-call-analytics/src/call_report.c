@@ -11,7 +11,7 @@ extern size_t report_test_write(const void *, size_t, size_t, FILE *);
 #define R_WRITE fwrite
 #endif
 
-typedef struct { FILE *file; CallError error; bool csv_first; } Writer;
+typedef struct { FILE *file; CallError error; bool csv_first; size_t used; char buffer[16384]; } Writer;
 static const char *const names[] = {"overall_summary","operator_analytics","city_analytics",
     "tower_analytics","network_analytics","drop_reason_analytics","hourly_analytics",
     "daily_analytics","operator_city_analytics","operator_network_analytics",
@@ -26,9 +26,20 @@ static const char *const limitations[] = {
     "timestamp_timezone_unspecified_and_missing_periods_have_unknown_coverage",
     "incident_shares_are_not_attempt_based_rates"
 };
+static void drain(Writer *w)
+{
+    if(w->error==CALL_OK && w->used && R_WRITE(w->buffer,1,w->used,w->file)!=w->used)
+        w->error=CALL_ERROR_IO;
+    w->used=0;
+}
 static void raw(Writer *w,const char *s,size_t n)
 {
-    if(w->error==CALL_OK && n && R_WRITE(s,1,n,w->file)!=n) w->error=CALL_ERROR_IO;
+    while(n && w->error==CALL_OK){
+        size_t available=sizeof w->buffer-w->used;
+        size_t chunk=n<available?n:available;
+        memcpy(w->buffer+w->used,s,chunk);w->used+=chunk;s+=chunk;n-=chunk;
+        if(w->used==sizeof w->buffer)drain(w);
+    }
 }
 static void text(Writer *w,const char *s){raw(w,s,strlen(s));}
 static void integer(Writer *w,size_t n)
@@ -373,7 +384,7 @@ const char *call_report_table_name(size_t table){return table<CALL_REPORT_CSV_TA
 CallError write_call_report_with_options(FILE *destination,ReportFormat format,const char *filename,
                                         const AnalyticsSummary *s,const CallReportOptions *options)
 {
-    Writer w={destination,CALL_OK,true};
+    Writer w={.file=destination,.error=CALL_OK,.csv_first=true};
     if(!destination || !filename || !s || !options || format<REPORT_TERMINAL || format>REPORT_JSON ||
        options->csv_table>=CALL_REPORT_CSV_TABLES)return CALL_ERROR_ARGUMENT;
     if(!utf8(filename) || !valid_summary(s))return CALL_ERROR_DATA;
@@ -381,6 +392,7 @@ CallError write_call_report_with_options(FILE *destination,ReportFormat format,c
     if(format==REPORT_JSON)json_report(&w,filename,s);
     else if(format==REPORT_CSV)csv_report(&w,filename,s,options->csv_table);
     else terminal_report(&w,filename,s,options->top_k);
+    drain(&w);
     if(ferror(destination))return CALL_ERROR_IO;
     return w.error;
 }

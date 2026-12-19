@@ -228,3 +228,7 @@ This is a local demonstration application. Publishing it as a multi-user service
 ## Test inventory
 
 See [tests/README.md](tests/README.md) for file purposes, requirement mappings, commands, expected results and real/synthetic/mocked prerequisites. Optional live checks and private-data checks are distinguished from portable CI tests.
+
+## Unified suite
+
+This application also runs behind the [unified suite](../suite/README.md) without sharing its Python environment or private session data with the other modules. Standalone launch commands above remain supported.

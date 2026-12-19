@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import streamlit as st
 import dashboard as ui
@@ -35,6 +36,10 @@ div.stButton>button{border-radius:10px;font-weight:600;min-height:42px}
 [data-testid="stFileUploaderDropzone"],[data-testid="stAlertContainer"]{background-color:#F4EBE6}
 input,textarea,[data-baseweb="select"]>div{background-color:#F4EBE6!important}
 </style>''',unsafe_allow_html=True) # Static theme; project data is never interpolated.
+
+if os.getenv('SUITE_ACTIVE')=='1':
+    st.markdown('<style>.stApp,h1,h2,h3{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}.hero-eyebrow,.sidebar-brand{color:#0F766E!important}.hero-mark,button[kind="primary"]{background:#0F766E!important;color:white!important;border-color:#0F766E!important}[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stSidebar"],input,textarea,[data-baseweb="select"]>div{background-color:#F8FAFC!important;color:#0F172A!important}h1,h2,h3{color:#0F172A!important}[data-testid="stMetric"],[data-testid="stExpander"]{background:#FFFFFF!important;border-color:#E2E8F0!important}[data-testid="stMetricValue"]{color:#0F766E!important}</style>',unsafe_allow_html=True)
+
 if '_next_section' in st.session_state:st.session_state['section']=st.session_state.pop('_next_section')
 if st.session_state.get('section')=='Remediation':st.session_state['section']='Reports'
 st.session_state['_dashboard']=ui.prepare_session(st.session_state.get('_dashboard'))
@@ -156,7 +161,9 @@ next_steps()
 if section=='Project Management':
     st.write('Upload a project ZIP or select an authorized local directory to begin.')
     if st.session_state.get('project_input')=='Built-in':st.session_state['project_input']='ZIP upload'
-    mode=st.radio('Project input',['ZIP upload','Local directory'],horizontal=True,key='project_input')
+    hosted=os.getenv('SUITE_HOSTED')=='1'
+    if hosted:st.info('Hosted mode: authorized ZIP uploads only. Server paths and Docker runtime are unavailable.')
+    mode=st.radio('Project input',['ZIP upload'] if hosted else ['ZIP upload','Local directory'],horizontal=True,key='project_input')
     if mode=='Local directory':
         st.caption('Local projects must be inside DEVSECOPS_PROJECTS_ROOT (default: the incedo-project directory). Broad host paths are blocked.')
         st.caption('For controlled runtime monitoring, select the trusted demo directory: '+str(ui.DEMO))

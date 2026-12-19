@@ -99,9 +99,13 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install application dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt -r ../suite/requirements.txt
       - name: Verify dependency consistency
         run: python -m pip check
       - name: Validate analytics, detection, reporting and dashboard
         # No provider credentials or external probes; macOS-only lo0 case skips on Linux.
         run: python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v
+
+      - name: Unified gateway boundary tests
+        working-directory: .
+        run: python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s suite/tests -v

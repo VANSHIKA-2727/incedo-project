@@ -188,3 +188,7 @@ It creates and removes its own synthetic data and does not start monitoring, pro
 ## Test inventory
 
 See [tests/README.md](tests/README.md) for every test file, requirement mapping, independent commands and real/mocked prerequisites. GitHub Actions runs the portable suite without provider keys or external probes; the macOS-only loopback case skips on Linux.
+
+## Unified suite
+
+This application also runs behind the [unified suite](../suite/README.md) without sharing its Python environment or private session data with the other modules. Standalone launch commands above remain supported.

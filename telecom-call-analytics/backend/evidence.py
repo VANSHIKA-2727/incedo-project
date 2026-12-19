@@ -203,10 +203,10 @@ class EvidenceStore:
         self._group_denominator_seen = False
 
         def validate_and_cache(path, raw):
-            group = self._group(path[-2], raw)
+            cache = self.top_groups[path[-2]]
+            group = self._group(path[-2], raw, retain=len(cache) < 20)
             self._group_rates_seen |= any(m['available'] for m in group['attempt_rates'].values())
             self._group_denominator_seen |= group['rate_denominator_attempts'] is not None
-            cache = self.top_groups[path[-2]]
             if len(cache) < 20:
                 cache.append(group)
         self.metadata = self._scan(validate_and_cache)
@@ -279,9 +279,17 @@ class EvidenceStore:
         }
         return self._register('overview', result)
 
-    def _group(self, dimension, raw):
+    def _group(self, dimension, raw, *, retain=True):
         require(dimension in ROLES and len(raw['identity']) == len(ROLES[dimension]))
-        labels = {role: identity(role, text) for role, text in zip(ROLES[dimension], raw['identity'])}
+        labels = {}
+        for role, text in zip(ROLES[dimension], raw['identity']):
+            # Validate every identity, including UTF-8 and temporal syntax. Only
+            # retained/provider-visible groups need an opaque hash allocation.
+            require(isinstance(text, str))
+            if retain or role in ('hour', 'date'):
+                labels[role] = identity(role, text)
+            else:
+                text.encode('utf-8')
         eligible = self.eligible and dimension not in ('reason', 'hour', 'date', 'reason_network')
         denominator = raw['rate_denominator_attempts']
         require(denominator is None or type(denominator) is int and denominator >= 0)

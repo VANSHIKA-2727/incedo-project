@@ -12,6 +12,10 @@ from backend.engine import ROOT, EngineError
 
 st.set_page_config(page_title='Telecom Intelligence', page_icon=':material/cell_tower:', layout='wide')
 st.markdown('<style>' + (ROOT / 'assets/dashboard.css').read_text() + '</style>', unsafe_allow_html=True)
+
+if os.getenv('SUITE_ACTIVE')=='1':
+    st.markdown('<style>.stApp,h1,h2,h3{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}.hero-eyebrow,.sidebar-brand{color:#0F766E!important}.hero-mark,button[kind="primary"]{background:#0F766E!important;color:white!important;border-color:#0F766E!important}[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stSidebar"],input,textarea,[data-baseweb="select"]>div{background-color:#F8FAFC!important;color:#0F172A!important}h1,h2,h3{color:#0F172A!important}[data-testid="stMetric"],[data-testid="stExpander"]{background:#FFFFFF!important;border-color:#E2E8F0!important}[data-testid="stMetricValue"]{color:#0F766E!important}</style>',unsafe_allow_html=True)
+
 st.markdown('''<div class="hero">
   <div class="hero-eyebrow"><span class="hero-mark">ti</span> Telecom intelligence workspace</div>
   <h1>Clarity in every connection.</h1>
@@ -21,6 +25,8 @@ st.markdown('''<div class="hero">
 
 
 def style_chart(figure):
+    if os.getenv('SUITE_ACTIVE')=='1':
+        figure.update_traces(marker_color='#0F766E')
     figure.update_layout(paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF',
         font={'family': 'Arial, sans-serif', 'color': '#625D72', 'size': 12},
         title_font={'size': 17, 'color': '#302E45'},
@@ -343,7 +349,9 @@ if page == 'Dataset Management':
     if problem:
         st.error(problem)
     run_column, _ = st.columns([2, 3])
-    if run_column.button('Validate & Run Analysis', type='primary', key='run_analysis', icon=':material/play_arrow:', width='stretch', disabled=bool(problem) or content_hash is None):
+    if st.session_state.get('analysis') is not None:
+        st.caption('Current input is already analyzed. Change the file or interpretation to calculate a new result.')
+    if run_column.button('Validate & Run Analysis', type='primary', key='run_analysis', icon=':material/play_arrow:', width='stretch', disabled=bool(problem) or content_hash is None or st.session_state.get('analysis') is not None):
         old = st.session_state.pop('analysis', None)
         if old:
             old.close()
@@ -351,7 +359,9 @@ if page == 'Dataset Management':
             st.session_state.pop(state_key, None)
         with st.spinner('Validating CSV and running the C analytics engine…'):
             try:
-                st.session_state.analysis = Analysis.uploaded(uploaded.name, uploaded.getvalue(), mode, complete)
+                stage=st.empty()
+                st.session_state.analysis = Analysis.uploaded(uploaded.name, uploaded.getvalue(), mode, complete,progress=lambda label:stage.info(label))
+                stage.empty()
             except EngineError as exc:
                 st.session_state.analysis_error = str(exc)
             except Exception:
