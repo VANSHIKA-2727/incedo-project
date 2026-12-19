@@ -25,6 +25,45 @@ See the [suite operating guide](suite/README.md) for navigation, process isolati
 
 ## Setup
 
+### Render submission deployment
+
+`render.yaml` defines one **Free Docker web service** for the existing unified
+suite. Render terminates HTTPS; the suite keeps password authentication and
+isolated module processes. `scripts/render_start.py` reads Render's assigned
+HTTPS URL and `PORT`, and enables the existing hosted restrictions.
+
+After the deployment files are published, connect this repository in Render:
+**New → Blueprint → select this repository → review the Free plan → Deploy**.
+Set provider keys only in Render's private environment settings. The Blueprint
+generates `SUITE_AUTH_PASSWORD`; use it with username `operator` when opening
+the assigned URL. Do not publish the password or put keys in source files.
+Without provider keys, deterministic analysis and reports remain available.
+
+Do not configure an HTTP health-check path: the suite's `/health` is intentionally
+authenticated; the service uses Render's default TCP health check. No database,
+disk, paid service, or keep-alive job is provisioned by the Blueprint.
+
+Render Free has 512 MB RAM and limited CPU. The complete three-process suite and
+scanners can exceed this limit; a successful build is not evidence of reliable
+runtime capacity. Use small synthetic inputs and one action at a time. Free
+services sleep after inactivity and have ephemeral storage: download reports
+before a restart or sleep. Keep-alive traffic does not solve memory exhaustion
+or provide an uptime guarantee. API quotas and included platform usage limits
+still apply. Do not upgrade or add paid resources unless you intend to pay.
+
+Local Linux/x86 container preparation passed the image build, authentication
+checks and actual sessions for all three modules with 512 MB and 1 CPU, but used
+about 503 MB before heavy work. At 0.1 CPU under local x86 emulation, startup hit
+the existing launcher deadline without an OOM kill. These are local checks, not
+Render acceptance: Free-plan startup and workload headroom remain unverified.
+
+Online workflows are Telecom CSV analysis/PDF, Network historical CSV analysis
+and Markdown reports, and DevSecOps ZIP inspection/scanning/PDF. Network live
+capture/probes and DevSecOps local paths/Docker actions remain disabled online.
+The build excludes actual credentials, datasets, generated artifacts, private
+review material and submission videos. Linux build and target-host acceptance
+must pass before describing a Render deployment as working.
+
 ```sh
 git clone https://github.com/VANSHIKA-2727/incedo-project.git
 cd incedo-project

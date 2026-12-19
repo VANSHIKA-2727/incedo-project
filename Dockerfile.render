@@ -1,0 +1,52 @@
+FROM python:3.14-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=2 HOME=/home/incedo
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    clang make binutils curl ca-certificates && rm -rf /var/lib/apt/lists/*
+
+COPY telecom-call-analytics/requirements.txt /app/telecom-call-analytics/requirements.txt
+COPY network-ai-analytics/requirements.txt /app/network-ai-analytics/requirements.txt
+COPY autonomous-devsecops/requirements.txt /app/autonomous-devsecops/requirements.txt
+COPY suite/requirements.txt /app/suite/requirements.txt
+RUN python -m venv telecom-call-analytics/.venv && \
+    telecom-call-analytics/.venv/bin/pip install -r telecom-call-analytics/requirements.txt && \
+    python -m venv network-ai-analytics/.venv && \
+    network-ai-analytics/.venv/bin/pip install -r network-ai-analytics/requirements.txt -r suite/requirements.txt && \
+    python -m venv autonomous-devsecops/.venv && \
+    autonomous-devsecops/.venv/bin/pip install -r autonomous-devsecops/requirements.txt semgrep==1.189.0 && \
+    ln -s /app/autonomous-devsecops/.venv/bin/semgrep /usr/local/bin/semgrep && \
+    ln -s /app/autonomous-devsecops/.venv/bin/pysemgrep /usr/local/bin/pysemgrep
+
+# Official release binaries, pinned to the versions used in CI.
+RUN set -eu; case "$(dpkg --print-architecture)" in \
+    amd64) ta=64bit; ga=x64; ts=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6; gs=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;; \
+    arm64) ta=ARM64; ga=arm64; ts=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595; gs=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;; \
+    *) exit 1 ;; esac; \
+    curl -fL --retry 3 "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-${ta}.tar.gz" -o /tmp/trivy.tar.gz; \
+    echo "$ts  /tmp/trivy.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy; \
+    curl -fL --retry 3 "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${ga}.tar.gz" -o /tmp/gitleaks.tar.gz; \
+    echo "$gs  /tmp/gitleaks.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks; \
+    rm /tmp/trivy.tar.gz /tmp/gitleaks.tar.gz
+
+COPY telecom-call-analytics/ /app/telecom-call-analytics/
+COPY network-ai-analytics/ /app/network-ai-analytics/
+COPY autonomous-devsecops/ /app/autonomous-devsecops/
+COPY suite/ /app/suite/
+COPY scripts/render_start.py /app/scripts/render_start.py
+RUN make -C telecom-call-analytics && \
+    useradd --create-home --uid 10001 incedo && \
+    mkdir -p telecom-call-analytics/reports network-ai-analytics/data \
+      network-ai-analytics/reports autonomous-devsecops/reports \
+      autonomous-devsecops/workspaces autonomous-devsecops/.cache autonomous-devsecops/.state && \
+    chown incedo:incedo telecom-call-analytics/reports network-ai-analytics/data \
+      network-ai-analytics/reports autonomous-devsecops/reports \
+      autonomous-devsecops/workspaces autonomous-devsecops/.cache autonomous-devsecops/.state
+USER incedo
+EXPOSE 10000
+CMD ["python", "scripts/render_start.py"]
