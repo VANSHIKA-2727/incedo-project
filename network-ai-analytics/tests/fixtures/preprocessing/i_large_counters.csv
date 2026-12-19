@@ -1,0 +1,4 @@
+schema_version,dataset_kind,host_id,session_id,interface_name,data_source,timestamp_utc,sample_index,bytes_recv
+historical-1.0,counters,synthetic-host,synthetic-session,test0,synthetic,2026-01-01T00:00:00+00:00,0,9007199254740993
+historical-1.0,counters,synthetic-host,synthetic-session,test0,synthetic,2026-01-01T00:00:01+00:00,1,9007199254740994
+historical-1.0,counters,synthetic-host,synthetic-session,test0,synthetic,2026-01-01T00:00:02+00:00,2,9007199254740995

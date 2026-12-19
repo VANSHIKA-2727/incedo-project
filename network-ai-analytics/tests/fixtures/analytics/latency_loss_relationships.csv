@@ -1,0 +1,7 @@
+schema_version,dataset_kind,host_id,session_id,interface_name,data_source,timestamp_utc,rx_throughput_mbps,cpu_percent,memory_percent,probe_type,probe_timestamp_utc,probe_rtt_ms,probe_status,probe_attempts,probe_successes
+historical-1.0,metrics,synthetic-host,synthetic-probes,en0,synthetic,2026-01-01T00:00:00Z,1,10,60,icmp_rtt,2026-01-01T00:00:00Z,,no_response,1,0
+historical-1.0,metrics,synthetic-host,synthetic-probes,en0,synthetic,2026-01-01T00:00:01Z,2,20,50,icmp_rtt,2026-01-01T00:00:01Z,2,ok,9,9
+historical-1.0,metrics,synthetic-host,synthetic-probes,en0,synthetic,2026-01-01T00:00:02Z,3,30,40,icmp_rtt,2026-01-01T00:00:02Z,3,partial,2,1
+historical-1.0,metrics,synthetic-host,synthetic-probes,en0,synthetic,2026-01-01T00:00:03Z,4,40,30,icmp_rtt,2026-01-01T00:00:03Z,4,ok,2,2
+historical-1.0,metrics,synthetic-host,synthetic-probes,en0,synthetic,2026-01-01T00:00:04Z,5,50,20,icmp_rtt,2026-01-01T00:00:04Z,5,ok,2,2
+historical-1.0,metrics,synthetic-host,synthetic-probes,en0,synthetic,2026-01-01T00:00:05Z,6,60,10,icmp_rtt,2026-01-01T00:00:05Z,6,ok,2,2

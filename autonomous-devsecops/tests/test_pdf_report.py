@@ -81,3 +81,14 @@ class PDFTests(unittest.TestCase):
         s.add_report('security',{'api_key':'DO_NOT_PUBLISH_THIS_VALUE'})
         body=ui.pdf_export(s);text=''.join(p.extract_text() for p in PdfReader(io.BytesIO(body)).pages)
         self.assertNotIn('DO_NOT_PUBLISH_THIS_VALUE',text)
+
+    def test_operational_ai_observations_and_actions_are_in_short_pdf(self):
+        import json
+        value={'status':'completed','findings':[{'category':'missing_configuration','title':'Configuration readiness hypothesis',
+            'assessment_status':'supported_hypothesis','recommended_action':'Restore required service configuration and repeat readiness.',
+            'observed_problem':[{'path':['data','http_status'],'value':503},{'path':['data','checks','configuration'],'value':False}]}]}
+        artifacts={'ai-investigation-runtime.json':{'mime':'application/json','body':json.dumps(value).encode()}}
+        reader=PdfReader(io.BytesIO(build_pdf('Runtime test',artifacts)));text=''.join(page.extract_text() for page in reader.pages)
+        for phrase in ('Runtime findings','Configuration readiness hypothesis','http status = 503','configuration = False','Restore required service configuration'):
+            self.assertIn(phrase,text)
+        self.assertLessEqual(len(reader.pages),5)

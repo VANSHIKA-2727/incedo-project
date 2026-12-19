@@ -1,120 +1,128 @@
 # Incedo projects
 
-Two FDE mini-projects live here: a telecom call-log analytics application and an autonomous DevSecOps investigation agent. Each has its own source, tests, dependencies and Streamlit dashboard. Use a separate virtual environment for each application.
+Three local applications share this repository. Each has its own dependencies, tests and Streamlit dashboard. Use a separate virtual environment for each project.
 
-| Project | What it does | Local address |
+| Project | Purpose | Default local address |
 |---|---|---|
-| [Telecom Call Analytics](telecom-call-analytics/README.md) | Validates call-log CSVs, calculates statistics in C11 and exports PDF reports, with optional AI investigation | `http://127.0.0.1:8501` |
-| [Autonomous DevSecOps](autonomous-devsecops/README.md) | Inspects authorized source projects, runs security scanners and lets an AI agent select follow-up checks | `http://127.0.0.1:8508` |
+| [Telecom Call Analytics](telecom-call-analytics/README.md) | Validate call-log CSVs, calculate statistics in C11 and export PDF reports with optional Groq investigation | `http://127.0.0.1:8501` |
+| [Network Analytics](network-ai-analytics/README.md) | Collect interface counters or upload metrics, validate measurements, detect anomalies and prepare Gemini reports | `http://127.0.0.1:8510` |
+| [Autonomous DevSecOps](autonomous-devsecops/README.md) | Inspect authorized source, run Semgrep/Trivy/Gitleaks, investigate evidence and export a concise PDF | `http://127.0.0.1:8508` |
 
-## Get started
+## Setup
 
 ```sh
 git clone https://github.com/VANSHIKA-2727/incedo-project.git
 cd incedo-project
 ```
 
-The repository is private, so cloning requires access to the GitHub account or an invitation. Development and verification used macOS on Apple Silicon. DevSecOps uses Python 3.14; telecom requires Python 3.11 or later. Linux and WSL need the same tools and compatible Python environments. Native Windows is not currently supported because parts of the backend use POSIX process and file operations.
+Use Python 3.14 for the pinned dependencies. Development used macOS on Apple Silicon; CI checks the portable paths on Ubuntu. Native Windows is not supported by the POSIX process/file paths; use a compatible Linux environment instead. Cloning a private repository requires access.
 
-### Telecom application
+### Telecom
 
-Install a C11 compiler, `make`, `ar` and Python. On macOS, Apple's command-line tools provide the build tools: `xcode-select --install`.
+Install a C11 compiler, `make`, `ar` and `nm`. On macOS these come with Apple's command-line tools (`xcode-select --install`). On Ubuntu install the corresponding Clang/build tools.
 
 ```sh
 cd telecom-call-analytics
-python3 -m venv .venv
+python3.14 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 make
 sh scripts/run_local_app.sh
 ```
 
-Upload a compatible CSV, choose its dataset type and click **Validate & Run Analysis**. Review rejected rows and warnings, then open **Call Analytics**. In **Reports**, prepare and download the PDF. Optional AI review uses Groq; the C calculations and PDF work without an API key.
+Upload a compatible call-log CSV, select its dataset type and click **Validate & Run Analysis**. Review data-quality warnings before reading the analytics. AI Investigation is optional; Reports prepares a human-readable PDF. The original large dataset is not distributed. Small files in `tests/fixtures/` are synthetic test inputs, not customer data. See the project README for columns, call statuses and denominator rules.
 
-The original large dataset is not distributed. Supply your own compatible CSV; small CSVs under `tests/fixtures/` are test data only. The telecom README documents all required columns, optional call status and the distinction between dropped-only data and complete call-attempt coverage.
+### Network
 
-### DevSecOps application
+Open another terminal at the repository root:
 
-Open another terminal at the repository root. Install Python 3.14, Semgrep, Trivy and Gitleaks. On macOS, the scanners can be installed with `brew install semgrep trivy gitleaks`.
+```sh
+cd network-ai-analytics
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8510
+```
+
+In **Data Collection**, choose live monitoring or a compatible historical CSV. For live monitoring, select the Wi-Fi interface, interval and duration, then use **GO** and **STOP**. Review **Analytics** and **Anomalies** before generating an optional report in **AI Reports**. The report can be previewed and downloaded as Markdown; CSV and analytical downloads are available for the current dataset. Check the project's schema documentation before uploading a file.
+
+Counter collection measures traffic on the selected local interface. It is not an internet speed test. Latency and probe loss require separately enabled, authorized probes; unavailable measurements are not zero or evidence of a healthy connection.
+
+### DevSecOps
+
+Install Semgrep, Trivy and Gitleaks. On macOS: `brew install semgrep trivy gitleaks`. Docker is only needed for the controlled trusted-demo runtime/image workflow.
 
 ```sh
 cd autonomous-devsecops
 python3.14 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m streamlit run app.py --server.port 8508
+.venv/bin/python -m pip install -r requirements.txt -r demo_app/requirements.txt
+.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8508
 ```
 
-Choose **ZIP upload** or **Local directory**, confirm authorization and select the project. Run **Inspect Project**, then **Security Analysis → Run Security Scan**. Overview shows what completed and what remains. AI Investigation is optional. Reports combines collected results into a 3-5 page PDF with priority findings, remedies and technical notes.
+Choose **ZIP upload** or **Local directory**, confirm authorization and select the project. Inspect its metadata, then open **Security Analysis** and press **Run Security Scan**. Semgrep checks configured source patterns; Trivy checks supported dependencies/configuration; Gitleaks identifies potential secrets. Overview separates completed, pending and unavailable work. AI Investigation is optional. Reports combines collected evidence, priority findings, remedies and technical notes into a bounded 3–5 page PDF.
 
-Uploaded code is statically inspected; it is never installed, built or executed. Runtime monitoring is a separate controlled backend capability and requires an existing registered trusted application. There is no built-in project picker or remediation page in the dashboard.
+Uploaded projects are statically inspected and never installed, built or executed. Runtime monitoring is available only for the canonical trusted `demo_app` selected locally and its registered owned containers. There is no built-in project picker or remediation page. See the project README for the explicit runtime authorization flow.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    User[Local Streamlit dashboards]
-    User --> Telecom[Telecom Python backend]
-    Telecom --> C[C11 parser, validator, analytics and reporting library]
-    C --> TelecomEvidence[Calculated statistics and data-quality evidence]
-    TelecomEvidence --> TelecomPDF[Telecom PDF]
-    TelecomEvidence --> TelecomAI[Optional Groq investigation]
-    TelecomAI --> TelecomPDF
+    CSV[Call-log CSV] --> C[C11 parser, validator and analytics]
+    C --> T[Telecom Python evidence/tools]
+    T --> TP[Local PDF]
+    T --> G[Optional Groq investigation]
+    G --> TP
 
-    User --> Scope[DevSecOps scope and safe ZIP handling]
-    Scope --> Scanners[Local Semgrep, Trivy and Gitleaks]
-    Scope --> Agent[Bounded LangGraph agent]
-    Agent --> AI[Gemini or Groq selects tools using sanitized evidence]
-    AI --> Agent
-    Agent --> Scanners
-    Scanners --> Evidence[Normalized redacted evidence]
-    Evidence --> Verify[Deterministic claim verification]
-    Verify --> SecurityPDF[Short PDF and remedies]
-    Scope --> Runtime[Optional registered runtime and local CI evidence]
-    Runtime --> Evidence
+    Counters[OS counters or compatible CSV] --> V[Network validation and derived metrics]
+    V --> N[Scoped statistics and anomaly detector]
+    N --> NE[Bounded sanitized evidence]
+    NE --> Gemini[Optional Gemini report]
+    Gemini --> Check[Evidence validation]
+    Check --> Preview[Preview and Markdown download]
+    N --> Exports[Local analytical and CSV exports]
+
+    Source[Authorized directory or ZIP] --> Scope[DevSecOps bounded private snapshot]
+    Scope --> Tools[Local Semgrep / Trivy / Gitleaks]
+    Tools --> Evidence[Normalized redacted findings]
+    Runtime[Optional registered trusted runtime] --> Evidence
+    Evidence --> Agent[Bounded LangGraph investigation]
+    Agent --> Provider[Optional Gemini or Groq]
+    Provider --> Claims[Deterministic claim checks]
+    Claims --> PDF[Short PDF with remedies]
+    Evidence --> PDF
 ```
 
-The model selects tools and assesses evidence. Application code enforces project boundaries, resource limits and result verification. PDF export is local and does not start an AI request. The `openai` Python package is used as a compatible API client; DevSecOps supports Gemini and Groq; telecom uses Groq.
+AI does not calculate source statistics or replace the scanners. The applications enforce scopes, consent, budgets, evidence associations and failure states. Local export does not itself request a model. The `openai` package, where installed, is used as a compatible client for configured endpoints, not proof of an OpenAI service call.
 
-## API keys and private files
+## Private configuration
 
-Both apps can run their non-AI workflows without an API key.
+Non-AI workflows work without API keys. Keep keys out of source and chat:
 
-- **Telecom:** set `GROQ_API_KEY` and `GROQ_MODEL` in the launching environment or a private `telecom-call-analytics/.streamlit/secrets.toml`. An example configuration is included; `.env` is not automatically loaded by this app.
-- **DevSecOps:** copy `.env.example` to `.env` inside `autonomous-devsecops/`, then set `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-3.1-flash-lite` and `GEMINI_API_KEY` (or configure Groq using `LLM_API_KEY`). The loader reads only those supported AI settings.
+- **Telecom:** configure `GROQ_API_KEY` and `GROQ_MODEL` in the launching environment or its ignored `.streamlit/secrets.toml`. Its `.env` is not automatically loaded.
+- **Network:** copy `.env.example` to `.env` inside `network-ai-analytics/`; set `GEMINI_API_KEY` and optionally `GEMINI_MODEL`.
+- **DevSecOps:** copy its `.env.example` to `.env`; set `LLM_PROVIDER=gemini`, `LLM_MODEL` and `GEMINI_API_KEY`, or use the documented Groq settings with `LLM_API_KEY`.
 
-Keep credentials on your own machine. `.gitignore` excludes real environment files, Streamlit secrets, virtual environments, uploaded workspaces, reports, scanner databases, runtime state, build outputs and archives. Only placeholder configuration files belong in Git.
+AI actions require explicit sharing authorization and send bounded sanitized evidence. Provider quotas still apply. Git ignores real environment files, Streamlit secrets, collected/uploaded data, generated reports, runtime state, virtual environments, build outputs, caches, archives and private review material. Placeholder configuration and small reproducible fixtures belong in Git.
 
-## Verification
+## Tests and CI
 
-Run commands from the relevant application folder.
+Run from each application directory:
 
-**Telecom:**
+| Project | Portable verification | Inventory and prerequisites |
+|---|---|---|
+| Telecom | `sh tests/run_tests.sh --sanitize` followed by `.venv/bin/python -m unittest discover -s tests -p 'test_a*.py' -v` | [Telecom tests](telecom-call-analytics/tests/README.md) |
+| Network | `.venv/bin/python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v` | [Network tests](network-ai-analytics/tests/README.md) |
+| DevSecOps | `.venv/bin/python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v` | [DevSecOps tests](autonomous-devsecops/tests/README.md) |
 
-```sh
-sh tests/run_tests.sh --sanitize
-.venv/bin/python -m unittest discover -s tests -p 'test_a*.py'
-```
+[GitHub Actions](.github/workflows/devsecops.yml) has three jobs: Telecom tests/sanitizers, Network tests and DevSecOps tests/security gate. No AI credentials or external latency probes are required. DevSecOps installs pinned scanners, builds only the trusted demo image and verifies intentionally insecure fixtures separately from the production gate. Network's real macOS `lo0` case skips on Linux; Telecom's optional private-original-data test skips when that data is absent. A skipped check is not a successful execution of that check.
 
-Full-dataset checks require the original dataset supplied locally and are documented in its README.
+Test inventories explain individual commands, original requirement mappings, expected results, mocks and optional real-tool checks. Full private-data validation, live model behaviour, controlled Docker acceptance and native browser downloads are separate from portable unittest results.
 
-**DevSecOps:**
+## Limits to keep in mind
 
-```sh
-.venv/bin/python -m pip install -r demo_app/requirements.txt
-.venv/bin/python -W error::DeprecationWarning -W error::ResourceWarning -m unittest discover -s tests -v
-.venv/bin/python tests/verify_security_tools.py
-.venv/bin/python tests/verify_agent_tools.py
-```
+- These are local single-user applications, without public authentication or tenant isolation. They are not production certifications.
+- A provider can reject or rate-limit a request. Evidence is retained and incomplete AI work stays visible; a new key does not necessarily create a new quota.
+- Telecom dropped-only records cannot establish success/drop rates without complete attempted-call coverage. Recorded reasons are labels, not confirmed causes.
+- Network missing counters, unsupported capacity or disabled probes remain unavailable. Synthetic anomaly tests do not establish field precision/recall or physical root causes. Free-prose AI guards are finite and can reject a report.
+- DevSecOps scans have bounded file/rule/format coverage. Gitleaks matches indicate potential exposure, not credential validity. C/C++ rules include local lifetime/bounds patterns but do not prove overall memory safety, alias correctness or cross-function safety.
+- Reports are summaries. Large evidence lists are capped and omissions are counted. PDF fonts may substitute unsupported non-Latin glyphs. Upload limits depend on available resources and do not imply full scanner coverage.
 
-The last command uses real scanners with an explicitly mocked model selector. It does not establish live model performance. The root GitHub Actions workflow runs separate DevSecOps and telecom test jobs from their application directories. It builds only the trusted controlled image; intentionally insecure fixtures are verified separately from production security gates.
-
-## Limitations
-
-- Gemini and Groq have request and token quotas. A live run can end partially even when the application handles its retry correctly. Completed evidence remains available, and a new key does not create a separate organization allowance.
-- Scanner coverage is finite: Semgrep uses nine focused rules, Trivy supports selected dependency/configuration formats, and Gitleaks reports potential exposure rather than validating credentials. Zero findings are not proof of security.
-- C/C++ checks include unsafe strings, local use-after-free/delete, repeated deallocation and constant array bounds. They do not cover all aliases, branches, dynamic bounds or cross-function memory safety. The AI cannot confirm exploitability or a physical root cause from scanner evidence alone.
-- Telecom dropped-only data cannot establish success or drop rates without a complete attempted-call denominator. Recorded drop reasons are labels, not independently confirmed causes.
-- The dashboards are local demonstrations, not authenticated multi-user production services. Uploaded projects are not automatically deployed or repaired.
-- Runtime/image monitoring is limited to registered trusted applications. Hosted CI and every operating system combination have not been verified.
-- PDF exports retain bounded evidence lists and replace unsupported non-Latin glyphs with question marks. Large uploads depend on available RAM; upload limits do not imply complete scanner coverage.
-
-The project READMEs describe supported inputs, commands and operational boundaries in more detail. The controlled fixtures intentionally contain insecure patterns and a synthetic secret marker; they are test material, not real credentials or deployable applications.
+The project READMEs contain the detailed input contracts, controls and commands. Intentionally insecure scanner fixtures and synthetic secret markers are test material; do not deploy them.

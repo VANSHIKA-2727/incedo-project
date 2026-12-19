@@ -1,0 +1,9 @@
+schema_version,dataset_kind,host_id,session_id,interface_name,data_source,timestamp_utc,sample_index,bytes_recv,cpu_percent
+historical-1.0,counters,host-a,session-a,test0,synthetic,2026-01-01T00:00:00+00:00,0,0,10
+historical-1.0,counters,host-a,session-a,test1,synthetic,2026-01-01T00:00:00+00:00,0,0,10
+historical-1.0,counters,host-b,session-a,test0,synthetic,2026-01-01T00:00:00+00:00,0,0,10
+historical-1.0,counters,host-a,session-b,test0,synthetic,2026-01-01T00:00:00+00:00,0,0,10
+historical-1.0,counters,host-a,session-a,test0,synthetic,2026-01-01T00:00:01+00:00,1,1000,10
+historical-1.0,counters,host-a,session-a,test1,synthetic,2026-01-01T00:00:01+00:00,1,2000,10
+historical-1.0,counters,host-b,session-a,test0,synthetic,2026-01-01T00:00:01+00:00,1,3000,10
+historical-1.0,counters,host-a,session-b,test0,synthetic,2026-01-01T00:00:01+00:00,1,4000,10

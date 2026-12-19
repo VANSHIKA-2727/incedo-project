@@ -4,6 +4,19 @@ import json
 
 KINDS=('security','symptom','missing_configuration','resource_pressure','deployment_overlap')
 
+def scalar_claims(record,limit=32):
+    """Expose the exact bounded claim language, without list indexes or raw text."""
+    claims=[]
+    def visit(value,path):
+        if len(claims)>=limit or len(path)>5:return
+        if isinstance(value,dict):
+            for key,item in value.items():
+                if isinstance(key,str):visit(item,path+[key])
+        elif value is None or type(value) in (str,int,float,bool):
+            claims.append({'evidence_id':record['evidence_id'],'path':path,'value':value})
+    visit(record.get('data'),['data'])
+    return claims
+
 def verify(proposal,tools):
     accepted=[];errors=[]
     if not isinstance(proposal,dict) or set(proposal)!={'findings','tool_calls'} or not isinstance(proposal['findings'],list) or len(proposal['findings'])>30:

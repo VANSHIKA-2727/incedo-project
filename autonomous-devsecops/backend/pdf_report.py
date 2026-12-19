@@ -10,7 +10,7 @@ from reportlab.platypus import Paragraph
 from backend.completion import completion_rows
 from scanners.remedies import remedy
 
-FORMAT_VERSION='concise-remedies-v2'
+FORMAT_VERSION='concise-runtime-remedies-v3'
 
 BLUE=colors.HexColor('#0051A2')
 INK=colors.HexColor('#23364a')
@@ -29,6 +29,7 @@ def build_pdf(project_name,artifacts):
         if label in mapping and isinstance(value,dict):data[mapping[label]]=value
         elif isinstance(value,list):diagnostics.extend(x for x in value if isinstance(x,dict))
     scan=data.get('security') or {};ai=data.get('investigation') or {}
+    runtime_findings=[f for f in ai.get('findings',[]) if f.get('category') in ('symptom','missing_configuration','resource_pressure','deployment_overlap')]
     findings=list(scan.get('findings') or [])
     # AI-only investigations still carry real scanner observations in their registry.
     if not findings:
@@ -71,7 +72,7 @@ def build_pdf(project_name,artifacts):
         c.setStrokeColor(colors.HexColor('#d5d1c9'));c.line(52,51,543,51)
         c.setFillColor(INK);c.setFont('Helvetica',8);c.drawString(52,35,'Private | Scanner observations require review')
         c.drawRightString(543,35,f'{number} / {pages}')
-    page('Security review')
+    page('Runtime review' if ai.get('scope',{}).get('objective')=='operations' else 'Security review')
     para(project_name,bold=True,cap=160,size=15)
     para('Executive summary',bold=True,size=14)
     para(f"{len(findings)} scanner observations. Local scan: {human(scan.get('overall_status','not separately collected'))}. AI review: {human(ai.get('status','not run'))}; {len(ai.get('findings',[]))} verified conclusions.")
@@ -101,9 +102,21 @@ def build_pdf(project_name,artifacts):
     for item in findings:
         text=remedy(item)
         if text not in actions:actions.append(text)
+    for item in runtime_findings:
+        text=item.get('recommended_action')
+        if text and text not in actions:actions.append(text)
     for i,text in enumerate(actions[:7],1):para(str(i)+'. '+text,cap=340)
     if len(actions)>7:para(f'{len(actions)-7} additional remedy types are available with their findings in the dashboard.')
     if not actions:para('Complete pending checks, confirm the affected scope and review any coverage limitations before interpreting the result.')
+    if runtime_findings:
+        para('Runtime findings',bold=True,size=14)
+        for item in runtime_findings[:3]:
+            para(item.get('title','Observed runtime condition'),bold=True,cap=160)
+            claims=item.get('observed_problem') or []
+            observations=[human('.'.join(map(str,c.get('path',[])[1:])))+' = '+str(c.get('value')) for c in claims[:4]]
+            if observations:para('Observed: '+'; '.join(observations),cap=240)
+            para('Assessment: '+human(item.get('assessment_status','observed'))+'. Physical causality remains unconfirmed.',cap=180)
+        if len(runtime_findings)>3:para(f'{len(runtime_findings)-3} additional runtime findings remain available in the dashboard.',cap=140)
     para('Before accepting a fix',bold=True,size=14)
     para('Confirm applicability and ownership. Make the smallest reviewed change, run relevant tests, repeat the same scanner and compare results. These are recommendations; no remediation is applied automatically.',cap=270)
     if any((f.get('rule_id') or '').startswith(('c-cpp-','cpp-')) for f in findings):
@@ -127,6 +140,18 @@ def build_pdf(project_name,artifacts):
         if ai.get('provider_usage'):para('Requests: '+str(ai['provider_usage'].get('requests','?'))+' | Retries: '+str(ai['provider_usage'].get('retries','?'))+' | Time: '+str(ai.get('elapsed_seconds','?'))+' seconds',cap=160)
         if ai.get('provider_rate_limits'):para('Quota: '+'; '.join(k.capitalize()+': '+str(v) for k,v in ai['provider_rate_limits'].items()),cap=280)
         para('Unassessed findings: '+str(ai.get('coverage',{}).get('unassessed_findings','unavailable'))+' | Verification errors: '+str(len(ai.get('verification',{}).get('errors',[]))),cap=160)
+        runtime={r['kind']:r.get('data') or {} for r in ai.get('evidence',[])
+                 if r.get('kind') in ('http_health','container_status','runtime_metrics','log_events')}
+        if runtime:
+            para('Runtime observations',bold=True,size=13)
+            labels={'http_health':('http_status','ready','observed_status'),
+                    'container_status':('running','health_status','oom_killed'),
+                    'runtime_metrics':('cpu_percent','memory_usage_bytes','memory_percent')}
+            for kind,fields in labels.items():
+                if kind in runtime:para(human(kind)+': '+'; '.join(human(k)+' = '+str(runtime[kind][k]) for k in fields if k in runtime[kind]),cap=240)
+            if runtime.get('log_events'):
+                counts=Counter(e.get('event','withheld') for e in runtime['log_events'].get('events',[]))
+                para('Log events: '+'; '.join(human(k)+' ('+str(v)+')' for k,v in list(counts.items())[:5]),cap=260)
     for key in ('operations','pipeline','image_scan'):
         if data.get(key):
             value=data[key];para(human(key).title()+': '+human(value.get('overall_status',value.get('status','collected')))+'; '+str(len(value.get('incidents',[])))+' observed incidents.',cap=170)
@@ -136,7 +161,8 @@ def build_pdf(project_name,artifacts):
     for row in scan.get('scanner_results',[]):limitations.extend(row.get('limitations',[])[:1])
     para('Limitations',bold=True,size=13)
     for text in list(dict.fromkeys(map(str,limitations)))[:3]:para(text,cap=230)
-    para('C/C++ rules cover selected local lifetime and constant-bound patterns. Aliases, cross-function flows, complex branches, dynamic bounds and many other defects may be missed. This is not a memory-safety audit.',cap=280)
+    if any(row.get('category')=='sast' for row in scanner_results):
+        para('C/C++ rules cover selected local lifetime and constant-bound patterns. Aliases, cross-function flows, complex branches, dynamic bounds and many other defects may be missed. This is not a memory-safety audit.',cap=280)
     para('Short report: priority details are bounded. All collected stages are summarized; full redacted observations and execution details remain in the application. Secret validity and exploitability were not tested.',cap=260)
     finish();c.save()
     return output.getvalue()

@@ -37,3 +37,7 @@ htmlcov/
 .DS_Store
 *.swp
 *.swo
+
+# Private engineering review material
+/audit/
+/network-ai-analytics/docs/FINAL_VALIDATION.md

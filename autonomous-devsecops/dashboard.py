@@ -165,7 +165,10 @@ class Session:
     def select(self,path,kind,owner=None):
         path=validate_project(path)
         if self.upload_owner and self.upload_owner is not owner:self.upload_owner.cleanup()
-        self.project=path;self.kind=kind;self.upload_owner=owner;self.generation=uuid.uuid4().hex
+        # Only the explicitly selected, canonical trusted local demo has runtime
+        # capabilities. Uploaded copies and other local projects remain static.
+        self.project=path;self.kind='demo' if kind=='local' and path==DEMO.resolve() else kind
+        self.upload_owner=owner;self.generation=uuid.uuid4().hex
         self.data.clear();self.artifacts.clear()
     def clear(self):
         if self.upload_owner:self.upload_owner.cleanup()
@@ -222,12 +225,14 @@ def prepare_session(previous):
     """Upgrade old session objects and recover abandoned locks without unlocking a live task."""
     if isinstance(previous,Session) and previous.schema_version==2:
         session=previous
+        if session.kind=='local' and session.project==DEMO.resolve():session.kind='demo'
         # A new render on this same thread cannot still be executing the preceding callback.
         if session.busy and session._action_thread is threading.current_thread():session._action_thread=None
         session.recover_action();return session
     session=Session()
     if previous is None:return session
     session.project=getattr(previous,'project',None);session.kind=getattr(previous,'kind',None)
+    if session.kind=='local' and session.project==DEMO.resolve():session.kind='demo'
     session.upload_owner=getattr(previous,'upload_owner',None)
     old_data={k:v for k,v in getattr(previous,'data',{}).items() if k!='_last_action'}
     session.data=copy.deepcopy(old_data);session.artifacts=copy.deepcopy(getattr(previous,'artifacts',OrderedDict()))
@@ -281,7 +286,7 @@ def pdf_export(session):
 
 
 def require_demo(session):
-    if session.kind!='demo' or session.project!=DEMO.resolve():raise DashboardError('Runtime actions are restricted to the built-in trusted demo.')
+    if session.kind!='demo' or session.project!=DEMO.resolve():raise DashboardError('Runtime actions require the trusted local demo directory.')
 
 def inspect(session):
     result=inspect_project(session.project);session.data['inspection']=result;session.add_report('inspection',result);return result

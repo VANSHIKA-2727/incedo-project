@@ -1,0 +1,3 @@
+schema_version,dataset_kind,host_id,session_id,interface_name,data_source,timestamp_utc,sample_index,rx_throughput_mbps,tx_throughput_mbps,probe_rtt_ms,probe_type,probe_status
+historical-1.0,metrics,synthetic-host,synthetic-session,test0,synthetic,2026-01-01T00:00:00+00:00,0,8,4.0,5,icmp_rtt,ok
+historical-1.0,metrics,synthetic-host,synthetic-session,test0,synthetic,2026-01-01T00:00:01+00:00,1,4,2.0,6,icmp_rtt,ok

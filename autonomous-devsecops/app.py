@@ -159,6 +159,7 @@ if section=='Project Management':
     mode=st.radio('Project input',['ZIP upload','Local directory'],horizontal=True,key='project_input')
     if mode=='Local directory':
         st.caption('Local projects must be inside DEVSECOPS_PROJECTS_ROOT (default: the incedo-project directory). Broad host paths are blocked.')
+        st.caption('For controlled runtime monitoring, select the trusted demo directory: '+str(ui.DEMO))
         value=st.text_input('Authorized project directory',placeholder='/path/to/your/project')
         authorized=st.checkbox('I am authorized to inspect and scan this local project.',key='local_authorized')
         if st.button('Select local project',type='primary',disabled=not authorized):
@@ -298,7 +299,8 @@ elif section=='Security Analysis':
 elif section=='Operations Monitoring':
     require_project()
     if s.kind!='demo':
-        st.info('This page checks a running application: health, error logs, CPU and memory. A ZIP contains files, not a running application, so there is no runtime to monitor here.')
+        st.info('This page checks application health, logs, CPU and memory. Runtime controls are available only for the trusted local demo directory.')
+        if s.kind=='upload':st.caption('A ZIP contains files, not a running application. Uploaded code is never deployed.')
         st.write('Runtime monitoring is limited to an existing registered trusted application. Uploading source does not deploy it. Continue with Security Analysis, AI Investigation and Reports for this project.')
         navigate('Continue to security analysis','Security Analysis','ops_to_scan')
         st.stop()

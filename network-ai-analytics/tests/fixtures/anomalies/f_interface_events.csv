@@ -1,0 +1,9 @@
+schema_version,dataset_kind,host_id,session_id,interface_name,data_source,timestamp_utc,bytes_recv,errin,dropin
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:00+00:00,0,0,0
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:05+00:00,1000000,0,0
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:10+00:00,2000000,0,0
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:15+00:00,3000000,100,50
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:20+00:00,4000000,200,100
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:25+00:00,5000000,300,150
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:30+00:00,6000000,400,200
+historical-1.0,counters,synthetic-host,synthetic-errors,en0,synthetic,2026-01-01T00:00:35+00:00,7000000,500,250

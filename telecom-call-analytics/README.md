@@ -224,3 +224,7 @@ Only selected numerical evidence, time buckets and masked category tokens are se
 - **Compiler or flags changed:** run `make clean`, then rebuild. This removes compilation artifacts, not input data.
 
 This is a local demonstration application. Publishing it as a multi-user service also needs access control, resource limits and deployment-specific secret management. No database, Excel import or automatic AI column mapping is included.
+
+## Test inventory
+
+See [tests/README.md](tests/README.md) for file purposes, requirement mappings, commands, expected results and real/synthetic/mocked prerequisites. Optional live checks and private-data checks are distinguished from portable CI tests.

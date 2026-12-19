@@ -51,6 +51,8 @@ Inspection, scanners and PDF export do not call an AI API. AI investigation requ
 
 There is no built-in project selector or remediation page. Operations Monitoring is restricted to registered trusted application runtimes; a ZIP upload is never started as a service.
 
+For the controlled runtime workflow, choose **Local directory** and select this application's `demo_app` folder (the exact path is shown beside the input). Open **Operations Monitoring → Refresh Docker & authorized targets**, then select an existing owned runtime. Building an image or creating a demo container requires the separate lifecycle checkbox. Once a runtime is selected, **AI Investigation** offers **operations** and **full** objectives as well as security. Other local folders and uploaded copies remain static-only.
+
 ## Tools and architecture
 
 | Component | Responsibility |
@@ -108,12 +110,16 @@ Install the trusted test application's dependencies before running the full suit
 
 The first command runs deterministic tests, including explicitly mocked provider/runtime failures. Scanner verification runs real tools against controlled fixtures without executing their source. Agent-tool verification uses real scanners and a mocked model selector. Fixtures under `tests/fixtures/security/` intentionally contain insecure patterns and a synthetic secret marker.
 
-Most recent local verification: 155 tests passed; real memory-safety verification detected 12 expected C/C++ locations across use-after-free/delete, repeated deallocation and constant array bounds, with no matches in paired safe examples and unchanged source hashes. Existing scanner redaction and Python/JavaScript checks also passed. PDF summary ordering, evidence inclusion, redaction, caching and project isolation were tested and rendered pages were inspected.
+Stage B adds public-selector runtime navigation, operational claim/repair, repeated-symptom and PDF regressions. Real memory-safety verification detects 12 expected C/C++ locations across use-after-free/delete, repeated deallocation and constant array bounds, with no matches in paired safe examples. PDF summaries include operational findings, health/status/resource/log observations and remedies as well as scanner evidence; the short export is still bounded to five pages.
 
-The latest authorized Gemini fixture investigation completed all four scanner categories and verified all seven observations in seven model turns, with no pending findings or verification errors. The earlier Groq trial ended at HTTP 429. Live verification used sanitized synthetic-fixture evidence; it does not establish availability, quotas or correctness for every uploaded project. No runtime containers were created for these AI tests.
+The Stage B authorized Gemini security verification completed all four scanner categories and seven assessments after an initial connection timeout. A separate operations investigation through the public dashboard completed with a supported missing-configuration hypothesis and observed readiness symptom, with no pending findings or verification errors. Healthy and missing-config trusted containers were checked and removed. Live checks used only bounded sanitized fixture/demo evidence; they do not guarantee provider availability or correctness for every project. The earlier Groq trial ended at HTTP 429.
 
 The combined repository's workflow is at `../.github/workflows/devsecops.yml`. It runs from this application directory and keeps controlled insecure fixture verification separate from production gates. Font files under `static/` are bundled with their license, so the browser does not fetch fonts from an external service.
 
 CI test diagnostics include only test IDs, exception types and failure locations, never assertion values or source snippets. The trusted runtime uses a patched Alpine image and removes pip, setuptools and ensurepip after installing Flask because package installers are not needed at runtime. The security gate still blocks high, critical, unknown-severity and secret findings.
 
 Security investigations assess retained findings in bounded batches after required scans finish. Verified assessments are retained across model turns; incomplete or rejected batches remain pending rather than being reported as clean.
+
+## Test inventory
+
+See [tests/README.md](tests/README.md) for file purposes, requirement mappings, commands, expected results and real/synthetic/mocked prerequisites. Optional live checks and private-data checks are distinguished from portable CI tests.

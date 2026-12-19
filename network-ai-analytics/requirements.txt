@@ -1,0 +1,15 @@
+# Native ARM64 Python 3.14 versions verified in Phases 1-5.
+psutil==7.2.2
+pandas==3.1.2
+# Explicit analytics dependency for deterministic statistics; no ML libraries.
+numpy==2.5.5
+
+# Project-local Phase 5 report writing; provider calls require authorization.
+google-genai==3.11.1
+# SDK transport exception handling uses its installed HTTP client.
+httpx2==2.18.1
+python-dotenv==1.2.4
+
+# Local Phase 6 dashboard; analytical functions remain in the existing backend.
+streamlit==1.68.0
+plotly==7.2.0

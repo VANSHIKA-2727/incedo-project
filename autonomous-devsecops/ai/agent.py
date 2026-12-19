@@ -9,7 +9,7 @@ from langsmith import tracing_context
 from ai.evidence import AgentLimits,deadline,DeadlineExpired,utc
 from ai.tools import Tools
 from ai.provider import create_provider,ProviderError
-from ai.verification import verify
+from ai.verification import verify,scalar_claims
 from scanners.findings import safe_text
 
 PROMPT='''You investigate only the bound authorized project using registered read-only tools.
@@ -23,6 +23,12 @@ Stop with a JSON object only, using precisely this schema:
 {"findings":[{"kind":"security|symptom|missing_configuration|resource_pressure|deployment_overlap",
 "evidence_ids":["ev_..."],"claims":[{"evidence_id":"ev_...","path":["data","severity"],"value":"high"}]}],"tool_calls":[]}
 Use one actual enumerated kind per finding; claims must match scalar values exactly.
+When a claim_catalog is supplied, copy claims from it. Paths start with data, contain only
+dictionary-key strings, and end at a scalar. Do not index arrays or claim entire objects.
+For missing_configuration, cite BOTH the http_health and log_events evidence IDs;
+claim the health scalars ["data","checks","configuration"]=false and
+["data","checks","database"]=true. The verifier checks the cited log events itself;
+do not invent a path through the events array. A symptom can claim ["data","ready"]=false.
 security uses one security_finding; symptom requires failed readiness, stopped/OOM state or incident;
 missing_configuration requires both health checks.configuration=false and checks.database=true plus
 missing_service_configuration log event on the same runtime. resource_pressure requires sustained
@@ -37,6 +43,20 @@ def merge_verified(previous,current):
     merged={(f['category'],tuple(sorted(f['supporting_evidence_ids']))):f for f in previous}
     for finding in current:merged[(finding['category'],tuple(sorted(finding['supporting_evidence_ids'])))]=finding
     return sorted(merged.values(),key=lambda f:f['priority']!='high')
+
+def unassessed_runtime(scope,tools,findings):
+    if scope.objective not in ('operations','full') or not scope.container_id:return []
+    assessed={ref for finding in findings for ref in finding['supporting_evidence_ids']}
+    abnormal={}
+    for ref,record in tools.registry.records.items():
+        if record['status']=='completed' and (
+                record['kind']=='http_health' and (record.get('data') or {}).get('ready') is False or
+                record['kind']=='container_status' and (
+                    (record.get('data') or {}).get('running') is False or
+                    (record.get('data') or {}).get('oom_killed') is True)):
+            abnormal.setdefault(record['kind'],[]).append(ref)
+    # A sampled symptom needs an assessment, not a duplicate finding per sample.
+    return [refs[-1] for refs in abnormal.values() if not assessed.intersection(refs)]
 
 
 class State(TypedDict,total=False):
@@ -67,14 +87,30 @@ def run_investigation(scope,*,provider=None,authorized=False,prepare_only=False,
             return {'route':'finish','stop_reason':'execution_limit_reached'}
         assessed={ref for f in state['findings'] for ref in f['supporting_evidence_ids']}
         pending=[r for ref,r in tools.registry.records.items() if r['kind'] in ('security_finding','operational_incident') and ref not in assessed]
-        assessment_only=scope.objective=='security' and not tools.coverage()['missing_checks']
+        coverage=tools.coverage()
+        operations_ready=scope.objective=='operations' and not coverage['missing_checks']
+        assessment_only=(scope.objective=='security' and not coverage['missing_checks']) or (operations_ready and state['correction']>0)
         context={'scope':scope.public(),'coverage':tools.coverage(),'remaining_seconds':round(tools.remaining,2),
                  'assessed_evidence_ids':sorted({ref for f in state['findings'] for ref in f['supporting_evidence_ids']}),
                  'latest_tool':tools.trace[-1]['tool'] if tools.trace else None}
         messages=[{'role':'system','content':PROMPT},{'role':'user','content':json.dumps(context,separators=(',',':'))},*state['history'][-2:]]
-        if assessment_only:
+        if assessment_only and scope.objective!='operations':
             messages.append({'role':'user','content':json.dumps({'assessment_batch':pending[:limits.page_size],
                 'pending_count':len(pending),'instruction':'Return the exact final JSON schema for this batch only. Assess every security_finding in this batch using its evidence_id and a matching scalar claim. Earlier verified assessments are retained; do not repeat them. Do not plan remediation or request more tools. Do not assert exploitability or confirmed causality.'},separators=(',',':'))})
+        if operations_ready:
+            # Keep corroborating health/log/state evidence visible together even
+            # when older observations have left the short conversation history.
+            latest={}
+            for record in tools.registry.records.values():
+                if record['kind'] in ('http_health','log_events','container_status','runtime_metrics'):
+                    latest[record['kind']]=record
+            records=list(latest.values())
+            for ref in unassessed_runtime(scope,tools,state['findings']):
+                if ref not in {r['evidence_id'] for r in records}:records.append(tools.registry.get(ref))
+            messages.append({'role':'user','content':json.dumps({
+                'operational_assessment_evidence':records,
+                'claim_catalog':[claim for record in records for claim in scalar_claims(record)],
+                'instruction':'Required runtime checks are collected. Assess supported symptoms and hypotheses using these exact claims and evidence IDs. Use findings=[] only when no abnormal condition is supported. Do not repeat cached checks; request another tool only for genuinely new evidence. Never infer sustained pressure from one metrics sample.'},separators=(',',':'))})
         try:
             if active_provider is None:active_provider=create_provider()
             if provider is None and tools.coverage()['missing_checks']:
@@ -100,20 +136,21 @@ def run_investigation(scope,*,provider=None,authorized=False,prepare_only=False,
         pending=[record for ref,record in tools.registry.records.items() if record['kind'] in ('security_finding','operational_incident') and ref not in assessed]
         # Coverage is a completion guard, not a fixed execution pipeline. The model still
         # selects each next tool, arguments and follow-up; no scanner runs automatically.
-        needs_more=bool(coverage['missing_checks'] or pending)
+        runtime_pending=unassessed_runtime(scope,tools,findings)
+        needs_more=bool(coverage['missing_checks'] or pending or runtime_pending)
         previous_refs={ref for f in state.get('findings',[]) for ref in f['supporting_evidence_ids']}
         made_progress=bool(assessed-previous_refs)
         budget=state['iterations']<limits.iterations and len(tools.trace)<limits.tool_calls and tools.remaining>1
-        if needs_more and budget and state['coverage_feedback']<4:
+        if needs_more and not errors and budget and state['coverage_feedback']<4:
             feedback={'finalization_deferred':True,'missing_required_checks':coverage['missing_checks'],
-                      'unassessed_observation_count':len(pending),'observation_preview':pending[:limits.page_size],
+                      'unassessed_observation_count':len(pending)+len(runtime_pending),'observation_preview':pending[:limits.page_size],
                       'verification_errors':errors,
                       'instruction':'Complete missing checks or assess the next supplied batch. Earlier verified findings are retained. Do not invent findings or mark a skipped/failed check clean. Return one security finding per evidence record. Operational causes need actual health AND log evidence.'}
             return {'findings':findings or state.get('findings',[]),'errors':errors,'coverage_feedback':0 if made_progress else state['coverage_feedback']+1,
                     'route':'select','history':state['history'][-3:]+[{'role':'user','content':json.dumps(feedback)}]}
         if errors and state['correction']<1 and budget:
             return {'findings':findings or state.get('findings',[]),'errors':errors,'correction':1,'route':'select',
-                    'history':state['history'][-3:]+[{'role':'user','content':json.dumps({'verification_rejected':errors,'instruction':'Correct the JSON using collected evidence only.'})}]}
+                    'history':state['history'][-3:]+[{'role':'user','content':json.dumps({'verification_rejected':errors,'instruction':'Correct the JSON using the exact claim_catalog and cited operational evidence. Paths must use dictionary keys only; reference log evidence by ID, not an array-index claim. No additional tools are needed when required checks are complete.'})}]}
         reason='unsupported_findings_rejected' if errors else 'coverage_incomplete' if needs_more else 'model_finished'
         return {'findings':findings or state.get('findings',[]),'errors':errors,'route':'finish','stop_reason':reason}
     graph=StateGraph(State)
@@ -131,6 +168,7 @@ def run_investigation(scope,*,provider=None,authorized=False,prepare_only=False,
     coverage=tools.coverage();reason=state['stop_reason'];errors=state.get('errors',[])
     assessed={ref for f in state['findings'] for ref in f['supporting_evidence_ids']}
     coverage['unassessed_findings']=sum(r['kind'] in ('security_finding','operational_incident') and key not in assessed for key,r in tools.registry.records.items())
+    coverage['unassessed_findings']+=len(unassessed_runtime(scope,tools,state['findings']))
     partial=reason!='model_finished' or bool(coverage['missing_checks'] or errors or tools.registry.omitted or coverage['failed_checks'] or coverage['incomplete_evidence'] or coverage['unassessed_findings'])
     if scope.objective=='operations' and not scope.container_id:partial=True
     status='partial' if partial else 'completed'

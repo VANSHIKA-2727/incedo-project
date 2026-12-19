@@ -227,7 +227,7 @@ class FrontendTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertEqual(widget(at,'selectbox','Investigation objective').options,['security'])
         page(at,'Operations Monitoring')
-        self.assertTrue(any('ZIP contains files' in item.value for item in at.info))
+        self.assertTrue(any('trusted local demo directory' in item.value for item in at.info))
         self.assertTrue(any(item.label=='Continue to security analysis' for item in at.button))
 
     def test_scanner_purposes_and_explicit_installation_probe(self):
@@ -296,12 +296,12 @@ class FrontendTests(unittest.TestCase):
         widget(at,'text_input','Authorized project directory').set_value(str(ui.DEMO)).run()
         widget(at,'checkbox','I am authorized to inspect and scan this local project.').check().run()
         widget(at,'button','Select local project').click().run()
-        self.assertEqual(at.session_state['_dashboard'].kind,'local')
+        self.assertEqual(at.session_state['_dashboard'].kind,'demo')
         widget(at,'button','Inspect Project').click().run();self.assertFalse(at.exception)
         widget(at,'text_input','Authorized project directory').set_value('/').run()
         widget(at,'button','Select local project').click().run()
         self.assertTrue(at.error);self.assertEqual(at.session_state['_dashboard'].project,ui.DEMO)
-        page(at,'Operations Monitoring');self.assertFalse(any(b.label=='Refresh Docker & authorized targets' for b in at.button))
+        page(at,'Operations Monitoring');self.assertTrue(any(b.label=='Refresh Docker & authorized targets' for b in at.button))
     def test_real_file_uploader_and_project_switch_cleanup(self):
         at=self.app();widget(at,'radio','Project input').set_value('ZIP upload').run()
         at.file_uploader[0].upload('project.zip',zip_bytes([('main.js','console.log("never executed")')]),mime_type='application/zip').run()
