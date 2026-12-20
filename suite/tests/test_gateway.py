@@ -40,7 +40,7 @@ class GatewayTests(unittest.TestCase):
                 with self.assertRaises(WebSocketDisconnect) as rejected:
                     with client.websocket_connect('ws://127.0.0.1/telecom/_stcore/stream',headers={'origin':origin}):pass
                 self.assertEqual(rejected.exception.code,code)
-            with patch('suite.launch.socket.socket') as sock:
+            with patch('suite.launch.socket.socket') as sock,patch('suite.launch.Path.is_file',return_value=True):
                 validate('0.0.0.0',8620)
                 sock.assert_called()
             with patch.dict('os.environ',{'SUITE_PUBLIC_ORIGIN':'http://suite.example.test'}):
