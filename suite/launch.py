@@ -54,7 +54,7 @@ def main():
     def interrupted(*_):raise KeyboardInterrupt
     signal.signal(signal.SIGTERM,interrupted)
     try:
-        for module,project in PROJECTS.items():
+        for module,project in ([] if os.getenv('SUITE_HOSTED')=='1' else PROJECTS.items()):
             env=os.environ.copy();env.pop('SUITE_AUTH_USER',None);env.pop('SUITE_AUTH_PASSWORD',None);env['SUITE_ACTIVE']='1'
             stream=(directory/(module+'.log')).open('wb');streams.append(stream)
             command=[str(python_for(module)),'-m','streamlit','run','app.py','--server.address','127.0.0.1','--server.port',str(PORTS[module]),'--server.baseUrlPath',module,'--server.headless','true','--server.fileWatcherType','none','--browser.gatherUsageStats','false','--theme.primaryColor','#0F766E','--theme.backgroundColor','#F8FAFC','--theme.secondaryBackgroundColor','#FFFFFF','--theme.textColor','#0F172A']
@@ -63,7 +63,7 @@ def main():
                 command+=['--server.maxUploadSize','64','--browser.serverAddress',origin.hostname,'--browser.serverPort',str(origin.port or 443)]
                 env.update(DEVSECOPS_ZIP_COMPRESSED=str(64*1024*1024),DEVSECOPS_ZIP_EXPANDED=str(128*1024*1024),DEVSECOPS_ZIP_FILE_BYTES=str(16*1024*1024),DEVSECOPS_ZIP_ENTRIES='2000')
             children.append(subprocess.Popen(command,cwd=ROOT/project,env=env,stdout=stream,stderr=subprocess.STDOUT))
-        pending=set(PROJECTS);deadline=time.monotonic()+(180 if os.getenv('SUITE_HOSTED')=='1' else 60)
+        pending=set() if os.getenv('SUITE_HOSTED')=='1' else set(PROJECTS);deadline=time.monotonic()+(180 if os.getenv('SUITE_HOSTED')=='1' else 60)
         while pending and time.monotonic()<deadline:
             for module in list(pending):
                 if children[list(PROJECTS).index(module)].poll() is not None:raise RuntimeError(module+' exited; inspect its local log.')

@@ -35,7 +35,8 @@ def denial():return Response('Authentication required',401,headers={'WWW-Authent
 
 async def home(request):
     if not authorized(request.headers):return denial()
-    return HTMLResponse((Path(__file__).parent/'home.html').read_text(),headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"})
+    page=(Path(__file__).parent/'home.html').read_text().replace('data-hosted="false"','data-hosted="'+str(os.getenv('SUITE_HOSTED')=='1').lower()+'"')
+    return HTMLResponse(page,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"})
 
 async def health(request):return Response('ok') if authorized(request.headers) else denial()
 
@@ -47,6 +48,9 @@ async def proxy(request):
     except ValueError:return Response('Invalid content length',400)
     maximum=65*1024*1024 if os.getenv('SUITE_HOSTED')=='1' else MAX_BODY
     if size<0 or size>maximum:return Response('Upload exceeds gateway limit',413)
+    manager=request.app.state.hosted
+    if manager and not await manager.ensure(module,activate=request.url.path=='/'+module+'/'):
+        return Response('This hosted workspace is inactive or unavailable. Open it from Home; only one module can run at a time.',503)
     consumed=0
     async def body():
         nonlocal consumed
@@ -75,6 +79,8 @@ async def socket(websocket):
     expected=os.getenv('SUITE_PUBLIC_ORIGIN','').rstrip('/') or ('http://'+websocket.headers.get('host',''))
     if module not in MODULES or not authorized(websocket.headers) or origin!=expected:
         await websocket.close(code=1008);return
+    if websocket.app.state.hosted and not await websocket.app.state.hosted.ensure(module):
+        await websocket.close(code=1013);return
     url=f'ws://127.0.0.1:{MODULES[module]}'+websocket.url.path
     if websocket.url.query:url+='?'+websocket.url.query
     protocols=websocket.scope.get('subprotocols',[])
@@ -105,7 +111,12 @@ async def socket(websocket):
 @asynccontextmanager
 async def lifespan(app):
     async with httpx.AsyncClient(timeout=httpx.Timeout(120,connect=5),follow_redirects=False,trust_env=False,limits=httpx.Limits(max_connections=24)) as client:
-        app.state.client=client;yield
+        app.state.client=client
+        from suite.hosted import HostedModules
+        app.state.hosted=HostedModules(client) if os.getenv('SUITE_HOSTED')=='1' else None
+        try:yield
+        finally:
+            if app.state.hosted:await app.state.hosted.stop()
 
 app=Starlette(lifespan=lifespan,routes=[Route('/',home),Route('/health',health),Route('/{module}/{path:path}',proxy,methods=['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS']),WebSocketRoute('/{module}/{path:path}',socket)])
 

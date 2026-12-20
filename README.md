@@ -21,7 +21,7 @@ network-ai-analytics/.venv/bin/python -m suite.launch
 
 Open **http://127.0.0.1:8620** for Home, Telecom Intelligence, Network Intelligence and Autonomous DevSecOps. Module sessions stay isolated in their original processes and environments. Stop monitoring before closing the tab or stopping the suite. Standalone commands below still work.
 
-See the [suite operating guide](suite/README.md) for navigation, process isolation and hosted-mode limits. This repository runs locally; no cloud deployment is configured.
+See the [suite operating guide](suite/README.md) for navigation, process isolation and hosted-mode limits. The suite also has an authenticated Render deployment at https://incedo-project.onrender.com. Hosted limitations are described below.
 
 ## Setup
 
@@ -29,7 +29,7 @@ See the [suite operating guide](suite/README.md) for navigation, process isolati
 
 `render.yaml` defines one **Free Docker web service** for the existing unified
 suite. Render terminates HTTPS; the suite keeps password authentication and
-isolated module processes. `scripts/render_start.py` reads Render's assigned
+isolated module environments. Hosted mode runs one module process at a time; switching resets the previous workspace, so download results first. Local mode keeps all three sessions. `scripts/render_start.py` reads Render's assigned
 HTTPS URL and `PORT`, and enables the existing hosted restrictions.
 
 After the deployment files are published, connect this repository in Render:
@@ -55,7 +55,7 @@ Local Linux/x86 container preparation passed the image build, authentication
 checks and actual sessions for all three modules with 512 MB and 1 CPU, but used
 about 503 MB before heavy work. At 0.1 CPU under local x86 emulation, startup hit
 the existing launcher deadline without an OOM kill. These are local checks, not
-Render acceptance: Free-plan startup and workload headroom remain unverified.
+Render acceptance: Those measurements describe the original three-process configuration. Hosted mode now starts only the selected module and stops the previous owned process to reduce baseline memory. Heavy workloads and concurrent users still require target-host verification.
 
 Online workflows are Telecom CSV analysis/PDF, Network historical CSV analysis
 and Markdown reports, and DevSecOps ZIP inspection/scanning/PDF. Network live
