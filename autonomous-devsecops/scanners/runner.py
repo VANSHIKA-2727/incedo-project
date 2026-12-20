@@ -15,7 +15,7 @@ import time
 from backend.project_inspector import EXCLUDED, validate_project
 
 TRUSTED_PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin'
-TOOLS={'semgrep','trivy','gitleaks','docker'}
+TOOLS={'semgrep-core','semgrep','trivy','gitleaks','docker'}
 SUPPRESSED_CONFIG={'.semgrepignore','.gitleaksignore','.gitleaks.toml','trivy.yaml','trivy.yml','.trivyignore','.trivyignore.yaml'}
 
 

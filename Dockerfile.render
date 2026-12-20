@@ -18,6 +18,8 @@ RUN python -m venv telecom-call-analytics/.venv && \
     network-ai-analytics/.venv/bin/pip install -r network-ai-analytics/requirements.txt -r suite/requirements.txt && \
     python -m venv autonomous-devsecops/.venv && \
     autonomous-devsecops/.venv/bin/pip install -r autonomous-devsecops/requirements.txt semgrep==1.189.0 && \
+    core="$(autonomous-devsecops/.venv/bin/python -c "from importlib.metadata import distribution; print(distribution('semgrep').locate_file('semgrep/bin/semgrep-core'))")" && \
+    test -x "$core" && ln -s "$core" /usr/local/bin/semgrep-core && \
     ln -s /app/autonomous-devsecops/.venv/bin/semgrep /usr/local/bin/semgrep && \
     ln -s /app/autonomous-devsecops/.venv/bin/pysemgrep /usr/local/bin/pysemgrep
 

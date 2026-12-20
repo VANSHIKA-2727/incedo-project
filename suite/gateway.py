@@ -36,7 +36,7 @@ def denial():return Response('Authentication required',401,headers={'WWW-Authent
 async def home(request):
     if not authorized(request.headers):return denial()
     page=(Path(__file__).parent/'home.html').read_text().replace('data-hosted="false"','data-hosted="'+str(os.getenv('SUITE_HOSTED')=='1').lower()+'"')
-    return HTMLResponse(page,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"})
+    return HTMLResponse(page,headers={'X-Suite-Revision':os.getenv('RENDER_GIT_COMMIT','local'),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"})
 
 async def health(request):return Response('ok') if authorized(request.headers) else denial()
 

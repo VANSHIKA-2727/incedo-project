@@ -22,7 +22,7 @@ class SecurityTests(unittest.TestCase):
     def test_hosted_semgrep_cold_start_budget_is_bounded(self):
         ctx={'limits':ScanLimits(timeout=45)}
         reply={'status':'exited','returncode':0,'data':b'1.189.0'}
-        with patch.dict(os.environ,{'SUITE_HOSTED':'1'}),patch('scanners.adapters.run_process',return_value=reply) as run:
+        with patch.dict(os.environ,{'SUITE_HOSTED':'1'}),patch('scanners.adapters.executable',return_value=None),patch('scanners.adapters.run_process',return_value=reply) as run:
             self.assertEqual(version('semgrep',ctx)[0],'1.189.0')
             self.assertEqual(run.call_args.kwargs['timeout'],45)
             ctx['limits']=ScanLimits()
@@ -30,6 +30,13 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(run.call_args.kwargs['timeout'],90)
             version('gitleaks',ctx)
             self.assertEqual(run.call_args.kwargs['timeout'],20)
+
+    def test_hosted_native_version_avoids_duplicate_python_startup(self):
+        ctx={'limits':ScanLimits(timeout=7)}
+        reply={'status':'exited','returncode':0,'data':b'semgrep-core version: 1.189.0 (build)'}
+        with patch.dict(os.environ,{'SUITE_HOSTED':'1'}),patch('scanners.adapters.executable',return_value='/trusted/semgrep-core'),patch('scanners.adapters.run_process',return_value=reply) as run:
+            self.assertEqual(version('semgrep',ctx)[0],'1.189.0')
+            run.assert_called_once_with('semgrep-core',['-version'],ctx,timeout=7)
 
     def test_c_code_is_selected_for_configured_sast_rules(self):
         with tempfile.TemporaryDirectory() as directory:

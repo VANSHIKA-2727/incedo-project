@@ -9,7 +9,7 @@ import time
 
 from scanners.findings import finding, relative_path, safe_text, safe_metadata
 from scanners.remedies import remedy
-from scanners.runner import snapshot, run_process, ScanLimits
+from scanners.runner import snapshot, run_process, ScanLimits, executable
 
 RULES=Path(__file__).resolve().parent/'rules'
 CATEGORIES=('sast','dependency','configuration','secret')
@@ -19,7 +19,11 @@ TOOL={'sast':'semgrep','dependency':'trivy','configuration':'trivy','secret':'gi
 def version(tool,ctx):
     # Python CLI cold starts need more wall time on shared, CPU-limited hosts.
     budget=90 if tool=='semgrep' and os.getenv('SUITE_HOSTED')=='1' else 20
-    probe=run_process(tool,['version'] if tool=='gitleaks' else ['--version'],ctx,timeout=min(budget,ctx['limits'].timeout))
+    probe_tool=tool;args=['version'] if tool=='gitleaks' else ['--version']
+    # The pinned package bundles the native engine; avoid importing the Python CLI twice.
+    if tool=='semgrep' and os.getenv('SUITE_HOSTED')=='1' and executable('semgrep-core'):
+        probe_tool='semgrep-core';args=['-version'];budget=20
+    probe=run_process(probe_tool,args,ctx,timeout=min(budget,ctx['limits'].timeout))
     if probe['status']!='exited' or probe['returncode']!=0:return None,probe
     match=re.search(rb'(?<![\d.])\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?',probe['data'] or b'')
     return (match.group().decode() if match else None),probe
