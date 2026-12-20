@@ -1,10 +1,11 @@
 """Bounded investigation evidence, deadlines and provider-safe projections."""
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass,field
 from datetime import datetime,timezone
 import hashlib
 import json
 import math
+import os
 import re
 import signal
 import threading
@@ -21,7 +22,7 @@ class AgentLimits:
     iterations:int=12
     tool_calls:int=20
     duration_seconds:int=300
-    tool_timeout:int=45
+    tool_timeout:int=field(default_factory=lambda:90 if os.getenv('SUITE_HOSTED')=='1' else 45)
     provider_timeout:int=30
     provider_retries:int=1
     page_size:int=3

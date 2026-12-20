@@ -382,7 +382,7 @@ elif section=='AI Investigation':
     st.write('One existing LangGraph agent selects tools dynamically. Completed calls appear only after the backend returns.')
     objective=st.selectbox('Investigation objective',['security','full','operations'] if s.kind=='demo' and s.data.get('runtime_target') else ['security'])
     st.info('AI reviews evidence and can select follow-up checks. It does not automatically change your code. Provider quotas and network time can limit completion.')
-    seconds=st.slider('Investigation time limit (seconds)',30,300,180,step=30)
+    seconds=st.slider('Investigation time limit (seconds)',30,300,300 if os.getenv('SUITE_HOSTED')=='1' else 180,step=30)
     st.caption('Scope: selected project only'+(' · existing owned runtime bound' if s.kind=='demo' and s.data.get('runtime_target') else ' · runtime unavailable'))
     if st.checkbox('Show technical execution details',value=False):
         st.json(asdict(AgentLimits(duration_seconds=seconds)))
