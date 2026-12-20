@@ -35,3 +35,7 @@ Default access is loopback-only. External binding requires `SUITE_HOSTED=1` and 
 Hosted mode disables Network live collection/probes and DevSecOps local paths, local CI discovery and Docker actions. CSV/ZIP workflows remain supported. A cloud server cannot inspect the browser user's laptop. The public demo is intended for small demonstration inputs, without multi-tenant isolation or durable job recovery. All visitors share the active module and configured provider quotas; opening another module can interrupt another visitor. Saved DevSecOps investigation browsing is disabled in public mode. Upload/scan/resource bounds and provider quotas still apply. No private data or reports are cached globally.
 
 Hosted mode runs one module process at a time to fit the Free service memory budget. Download results before switching: switching resets the previous workspace. Local mode retains its existing three-process sessions. Background WebSocket reconnects cannot activate or replace a hosted workspace.
+
+## Loading performance
+
+Bundled Streamlit JavaScript and CSS with content hashes share one cache URL across modules. Only trusted library assets are cached; application pages, uploads and report responses remain `no-store`. Network numerical/charting libraries load when used, and DevSecOps loads its agent/provider stack on the AI page. Docker precompiles trusted project source during the build. These reduce startup work and repeated downloads; they do not remove Render Free cold starts or the one-active-module memory limit.

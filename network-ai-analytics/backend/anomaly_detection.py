@@ -10,7 +10,6 @@ import math
 import os
 import re
 import uuid
-import numpy as np
 from backend import analytics as analytics, preprocessing as prep
 from backend.collector import HOST_FIELDS
 from backend.monitoring_session import ROOT, safe_directory, exclusive_file
@@ -123,6 +122,7 @@ def threshold_detection(value, rule):
 
 def rolling_detection(value, previous, rule, settings):
     """Previous is bounded, compatible history; current is never added here."""
+    import numpy as np
     info = {'method': 'rolling_z_score', 'availability': 'disabled' if not rule['statistical'] else 'insufficient_baseline',
             'baseline_count': len(previous), 'baseline_mean': None, 'baseline_standard_deviation': None,
             'baseline_time_range': [previous[0]['timestamp_utc'], previous[-1]['timestamp_utc']] if previous else None,

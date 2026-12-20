@@ -5,7 +5,7 @@ from unittest.mock import patch
 from pathlib import Path
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
-from suite.gateway import app,safe_headers
+from suite.gateway import app,safe_headers,BUNDLE
 from suite.launch import validate
 
 class GatewayTests(unittest.TestCase):
@@ -47,6 +47,23 @@ class GatewayTests(unittest.TestCase):
                 with self.assertRaises(ValueError):validate('0.0.0.0',8620)
             with patch.dict('os.environ',{'SUITE_PUBLIC_ACCESS':'yes'}):
                 with self.assertRaises(ValueError):validate('0.0.0.0',8620)
+
+    def test_only_bundled_fingerprinted_assets_share_a_cache_url(self):
+        path=next((BUNDLE/'static/js').glob('index.*.js')).relative_to(BUNDLE).as_posix()
+        with TestClient(app,base_url='http://127.0.0.1') as client:
+            urls=[]
+            for module in ('telecom','network','devsecops'):
+                response=client.get('/'+module+'/'+path,follow_redirects=False)
+                self.assertEqual(response.status_code,308);urls.append(response.headers['location'])
+            self.assertEqual(len(set(urls)),1)
+            response=client.get(urls[0]);self.assertEqual(response.status_code,200)
+            self.assertIn('immutable',response.headers['cache-control'])
+            self.assertEqual(response.content,(BUNDLE/path).read_bytes())
+            self.assertIn('etag',response.headers)
+            self.assertEqual(client.get(urls[0],headers={'If-None-Match':response.headers['etag']}).status_code,304)
+            self.assertEqual(client.get('/').headers['cache-control'],'no-store')
+            self.assertEqual(client.get('/_suite/assets/app.py').status_code,404)
+            self.assertEqual(client.get('/_suite/assets/static/js/../../app.py').status_code,404)
 
     def test_proxy_credentials_and_nominated_headers_never_reach_apps(self):
         actual=safe_headers([(b'Authorization',b'private'),(b'Connection',b'x-private'),(b'x-private',b'hidden'),(b'cookie',b'session'),(b'x-forwarded-for',b'untrusted')])

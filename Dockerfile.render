@@ -41,7 +41,13 @@ COPY network-ai-analytics/ /app/network-ai-analytics/
 COPY autonomous-devsecops/ /app/autonomous-devsecops/
 COPY suite/ /app/suite/
 COPY scripts/render_start.py /app/scripts/render_start.py
-RUN make -C telecom-call-analytics && \
+# Compile trusted source at build time rather than on each constrained cold start.
+RUN python -m compileall -q suite scripts \
+      telecom-call-analytics/app.py telecom-call-analytics/backend telecom-call-analytics/ai \
+      network-ai-analytics/app.py network-ai-analytics/backend network-ai-analytics/ui network-ai-analytics/ai \
+      autonomous-devsecops/app.py autonomous-devsecops/dashboard.py autonomous-devsecops/backend \
+      autonomous-devsecops/ai autonomous-devsecops/operations autonomous-devsecops/scanners && \
+    make -C telecom-call-analytics && \
     useradd --create-home --uid 10001 incedo && \
     mkdir -p telecom-call-analytics/reports network-ai-analytics/data \
       network-ai-analytics/reports autonomous-devsecops/reports \

@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import uuid
-import numpy as np
 from backend import preprocessing as prep
 from backend.collector import HOST_FIELDS
 from backend.monitoring_session import ROOT, safe_directory, exclusive_file
@@ -120,6 +119,7 @@ def valid_value(row, metric):
 
 
 def descriptive_statistics(values):
+    import numpy as np
     values=[v for v in values if finite(v)]
     result={'count':len(values),'minimum':None,'maximum':None,'mean':None,'median':None,'standard_deviation':None,'p25':None,'p75':None,'p95':None,'p99':None,'percentile_reliability':'insufficient' if not values else 'small_sample_exploratory' if len(values)<100 else 'observed_sample_only'}
     if not values:return result
@@ -139,6 +139,7 @@ def identify_peak(rows,metric):
 
 
 def trend(rows,metric,config=None):
+    import numpy as np
     config=config or AnalyticsConfig(); points=[(r,valid_value(r,metric)) for r in rows if valid_value(r,metric) is not None]
     base={'classification':'insufficient_data','slope_per_second':None,'predicted_change':None,'sample_count':len(points),'method':'ordinary least squares versus actual elapsed seconds; no forecasting'}
     if len(points)<config.min_trend_samples:return base
@@ -154,6 +155,7 @@ def trend(rows,metric,config=None):
 
 
 def correlate(rows,left,right,config=None):
+    import numpy as np
     config=config or AnalyticsConfig();pairs=[]
     for r in rows:
         a,b=valid_value(r,left),valid_value(r,right)

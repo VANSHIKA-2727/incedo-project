@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 import re
 import uuid
-import pandas as pd
 from backend.collector import COUNTERS,HOST_FIELDS,FIELDS as RAW_FIELDS
 from backend.monitoring_session import ROOT,safe_directory,exclusive_file
 
@@ -83,6 +82,7 @@ def read_file(path,limit,suffix):
 
 def load_dataset(path,config=None):
     """CSV structure is checked before Pandas ingestion; no inference of numeric types."""
+    import pandas as pd
     config=config or ProcessingConfig();config.validate()
     path,data,text=read_file(path,config.max_file_bytes,'.csv')
     if not text.strip():raise ValidationError('Empty CSV file')
@@ -286,6 +286,7 @@ def _metadata(path):
 
 def process_dataset(input_path,*,metadata_path=None,config=None):
     """Reusable engine. Returns object-typed Pandas frame and bounded quality evidence."""
+    import pandas as pd
     config=config or ProcessingConfig();config.validate();loaded=load_dataset(input_path,config)
     frame=loaded['frame'];kind,version=validate_schema(frame)
     if version=='1.0' and config.capacity_scope=='internet':raise ValidationError('Phase 1 counters include LAN traffic; Internet-service capacity does not match this aggregate interface scope')

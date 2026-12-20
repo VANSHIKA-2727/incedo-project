@@ -3,13 +3,16 @@ import asyncio
 import base64
 from contextlib import asynccontextmanager
 import hmac
+from importlib.util import find_spec
+import re
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
 import httpx2 as httpx
 from starlette.applications import Starlette
-from starlette.responses import HTMLResponse, Response, StreamingResponse
+from starlette.responses import HTMLResponse, Response, StreamingResponse, RedirectResponse
 from starlette.requests import ClientDisconnect
+from starlette.staticfiles import StaticFiles
 from starlette.routing import Route, WebSocketRoute
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from websockets.asyncio.client import connect
@@ -17,6 +20,24 @@ from websockets.asyncio.client import connect
 MODULES={'telecom':8631,'network':8632,'devsecops':8633}
 HOP={b'connection',b'keep-alive',b'proxy-authenticate',b'proxy-authorization',b'te',b'trailer',b'transfer-encoding',b'upgrade',b'host',b'authorization'}
 MAX_BODY=1025*1024*1024
+# All three environments pin the same Streamlit version. Share only its hashed
+# bundled assets; uploads, application pages and reports always remain no-store.
+BUNDLE=Path(find_spec('streamlit').origin).parent/'static'
+STATIC=StaticFiles(directory=BUNDLE)
+IMMUTABLE='public, max-age=31536000, immutable'
+
+def shared_asset(path):
+    return bool(re.fullmatch(r'static/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|ttf|svg|png|webp|jpg)',path) and (BUNDLE/path).is_file())
+
+async def asset(request):
+    if not authorized(request.headers):return denial()
+    path=request.path_params['path']
+    candidate=(BUNDLE/path).resolve()
+    if not path.startswith('static/') or '..' in path.split('/') or not candidate.is_relative_to((BUNDLE/'static').resolve()) or not candidate.is_file():return Response('Unknown asset',404)
+    response=await STATIC.get_response(path,request.scope)
+    response.headers['Cache-Control']=(IMMUTABLE if shared_asset(path) else 'no-cache') if response.status_code in (200,304) else 'no-store'
+    return response
+
 
 def authorized(headers):
     if os.getenv('SUITE_HOSTED')!='1' or os.getenv('SUITE_PUBLIC_ACCESS')=='1':return True
@@ -44,6 +65,9 @@ async def proxy(request):
     if not authorized(request.headers):return denial()
     module=request.path_params['module']
     if module not in MODULES:return Response('Unknown application',404)
+    path=request.path_params['path']
+    if request.method in ('GET','HEAD') and shared_asset(path):
+        return RedirectResponse('/_suite/assets/'+path,status_code=308,headers={'Cache-Control':IMMUTABLE})
     try:size=int(request.headers.get('content-length','0'))
     except ValueError:return Response('Invalid content length',400)
     maximum=65*1024*1024 if os.getenv('SUITE_HOSTED')=='1' else MAX_BODY
@@ -118,6 +142,6 @@ async def lifespan(app):
         finally:
             if app.state.hosted:await app.state.hosted.stop()
 
-app=Starlette(lifespan=lifespan,routes=[Route('/',home),Route('/health',health),Route('/{module}/{path:path}',proxy,methods=['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS']),WebSocketRoute('/{module}/{path:path}',socket)])
+app=Starlette(lifespan=lifespan,routes=[Route('/_suite/assets/{path:path}',asset),Route('/',home),Route('/health',health),Route('/{module}/{path:path}',proxy,methods=['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS']),WebSocketRoute('/{module}/{path:path}',socket)])
 
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['127.0.0.1','localhost',urlsplit(os.getenv('SUITE_PUBLIC_ORIGIN','')).hostname or 'localhost'])

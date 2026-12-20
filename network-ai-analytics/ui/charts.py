@@ -1,11 +1,11 @@
 """Bounded Plotly rendering; statistics and measurement validity come from the backend."""
-import plotly.graph_objects as go
 from backend import analytics as a
 from backend.preprocessing import parse_timestamp
 
 COLORS=['#2563EB','#0D9488','#D97706','#7C3AED']
 
 def time_chart(rows,metrics,title,unit,event=None,thresholds=(),provisional=False):
+    import plotly.graph_objects as go
     rows=rows[-2000:];figure=go.Figure();any_valid=False
     for index,metric in enumerate(metrics):
         x=[];y=[];previous=None
@@ -29,6 +29,7 @@ def time_chart(rows,metrics,title,unit,event=None,thresholds=(),provisional=Fals
 
 
 def correlation_chart(rows,relationship):
+    import plotly.graph_objects as go
     if relationship.get('coefficient') is None:return None
     left,right=relationship['metrics'];points=[]
     for row in rows:

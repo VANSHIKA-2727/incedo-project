@@ -3,7 +3,6 @@ import html
 import os
 import json
 from pathlib import Path
-import pandas as pd
 import streamlit as st
 from backend import collector,analytics as a,preprocessing as p
 from ai.report_generator import provider_environment
@@ -40,6 +39,11 @@ def error_message(error):
     else:text='The action could not finish. Completed data is preserved. Check the selected interface, input format or provider configuration and try again.'
     st.error(text)
 
+def dataframe(rows):
+    import pandas as pd
+    return pd.DataFrame(rows)
+
+
 def metric(label,value,unit='',help=None):
     display='Not available' if value is None else f'{value:,.3f}'.rstrip('0').rstrip('.') if isinstance(value,float) else f'{value:,}' if isinstance(value,int) else str(value)
     st.metric(label,display+(' '+unit if value is not None and unit else ''),help=help)
@@ -72,10 +76,10 @@ def quality_summary():
     st.write('Available measurements: '+', '.join(m.replace('_',' ') for m in q['available_metrics'] if m in (*a.RATES,*a.UTIL,'cpu_percent','memory_percent','storage_percent','probe_rtt_ms','probe_loss_percent')))
     with st.expander('Coverage and validation details'):
         st.write('Missing measurements remain unavailable; rejected rows and invalid intervals are excluded from affected calculations.')
-        st.table(pd.DataFrame([{'Check':'Sampling gaps','Count':q['sampling_gaps']},{'Check':'Invalid timestamps','Count':q['invalid_timestamps']},{'Check':'Conflicting duplicate rows','Count':q['conflicting_duplicate_rows']}]))
+        st.table(dataframe([{'Check':'Sampling gaps','Count':q['sampling_gaps']},{'Check':'Invalid timestamps','Count':q['invalid_timestamps']},{'Check':'Conflicting duplicate rows','Count':q['conflicting_duplicate_rows']}]))
         st.write('Unsupported metrics: '+(', '.join(q['unsupported_metrics']) or 'None identified'))
-        if q['missing_measurements_by_field']:st.dataframe(pd.DataFrame([{'Metric':k,'Missing':v} for k,v in q['missing_measurements_by_field'].items()]),hide_index=True,width='stretch')
-        if q['invalid_measurements_by_field']:st.dataframe(pd.DataFrame([{'Metric':k,'Invalid':v} for k,v in q['invalid_measurements_by_field'].items()]),hide_index=True,width='stretch')
+        if q['missing_measurements_by_field']:st.dataframe(dataframe([{'Metric':k,'Missing':v} for k,v in q['missing_measurements_by_field'].items()]),hide_index=True,width='stretch')
+        if q['invalid_measurements_by_field']:st.dataframe(dataframe([{'Metric':k,'Invalid':v} for k,v in q['invalid_measurements_by_field'].items()]),hide_index=True,width='stretch')
         st.caption('Validation is a data-quality check, not a network-health assessment.')
 
 def run_analysis():
@@ -240,7 +244,7 @@ def analytics_page():
         st.caption('Rates use valid intervals only. Historical metric-only data has no invented exact traffic totals.')
         with st.expander('Packet activity and throughput statistics'):
             draw(rows,['rx_packets_per_second','tx_packets_per_second'],'Packet activity','packets/s')
-            st.dataframe(pd.DataFrame([{'Metric':m.replace('_',' '),'Sample mean':s['statistics']['mean'],'Weighted mean':s['time_weighted_mean'],'P95':s['statistics']['p95'],'Peak':s['statistics']['maximum'],'Unit':s['unit'],'Valid samples':s['statistics']['count']} for m,s in entry['metrics'].items()]),hide_index=True,width='stretch')
+            st.dataframe(dataframe([{'Metric':m.replace('_',' '),'Sample mean':s['statistics']['mean'],'Weighted mean':s['time_weighted_mean'],'P95':s['statistics']['p95'],'Peak':s['statistics']['maximum'],'Unit':s['unit'],'Valid samples':s['statistics']['count']} for m,s in entry['metrics'].items()]),hide_index=True,width='stretch')
     with tabs[1]:
         probes=entry['probes']
         if not probes:
@@ -277,8 +281,8 @@ def analytics_page():
         draw(hostrows,['cpu_percent','memory_percent'],'CPU and memory utilization','%');draw(hostrows,['storage_percent'],'Storage utilization','%')
         st.caption('Host measurements are deduplicated across interfaces. High resource usage alone does not establish a network-related cause.')
     with tabs[3]:
-        st.dataframe(pd.DataFrame([{'Metric':m.replace('_',' '),'Trend':s['trend']['classification'].replace('_',' '),'Slope / second':s['trend']['slope_per_second'],'Availability':s['availability'],'Coverage %':s['coverage']['valid_observation_percent']} for m,s in entry['metrics'].items()]),hide_index=True,width='stretch')
-        st.dataframe(pd.DataFrame([{'Pair':' vs '.join(c['metrics']),'Pearson coefficient':c['coefficient'],'Paired observations':c['paired_count'],'Status':c['availability']} for c in entry['correlations']]),hide_index=True,width='stretch')
+        st.dataframe(dataframe([{'Metric':m.replace('_',' '),'Trend':s['trend']['classification'].replace('_',' '),'Slope / second':s['trend']['slope_per_second'],'Availability':s['availability'],'Coverage %':s['coverage']['valid_observation_percent']} for m,s in entry['metrics'].items()]),hide_index=True,width='stretch')
+        st.dataframe(dataframe([{'Pair':' vs '.join(c['metrics']),'Pearson coefficient':c['coefficient'],'Paired observations':c['paired_count'],'Status':c['availability']} for c in entry['correlations']]),hide_index=True,width='stretch')
         available=[c for c in entry['correlations'] if c['coefficient'] is not None]
         if available:
             selected_relation=st.selectbox('Explore a metric relationship',available,format_func=lambda c:' vs '.join(c['metrics']))
@@ -289,8 +293,8 @@ def analytics_page():
         st.caption('Correlation is exploratory and does not establish causation. Peaks are not automatically anomalies.')
         with st.expander('Peak periods and analytical evidence'):
             peaks=[{'Metric':m,'Window start':v['window_start_utc'],'Average':v['average'],'Unit':v['unit']} for m,v in entry['peak_periods'].items() if v]
-            if peaks:st.dataframe(pd.DataFrame(peaks),hide_index=True,width='stretch')
-            st.dataframe(pd.DataFrame([{'Evidence ID':e['evidence_id'],'Metric / section':e.get('metric',e['statistic_type'])} for e in w.analytics['evidence']]),hide_index=True,width='stretch')
+            if peaks:st.dataframe(dataframe(peaks),hide_index=True,width='stretch')
+            st.dataframe(dataframe([{'Evidence ID':e['evidence_id'],'Metric / section':e.get('metric',e['statistic_type'])} for e in w.analytics['evidence']]),hide_index=True,width='stretch')
         quality_summary()
     downloads()
 
@@ -303,7 +307,7 @@ def anomalies_page():
     with cols[1]:metric('Sustained events',report['summary']['sustained_anomalies'])
     with cols[2]:metric('Point events',report['summary']['point_anomalies'])
     with st.expander('Detection coverage and limitations',expanded=not bool(report['events'])):
-        st.dataframe(pd.DataFrame([{'Metric':c['metric'],'Status':c['coverage']['availability'],'Valid observations':c['coverage']['valid_observations'],'Threshold checks':c['coverage']['threshold_evaluated'],'Statistical checks':c['coverage']['statistical_evaluated']} for c in report['detection_coverage']]),hide_index=True,width='stretch')
+        st.dataframe(dataframe([{'Metric':c['metric'],'Status':c['coverage']['availability'],'Valid observations':c['coverage']['valid_observations'],'Threshold checks':c['coverage']['threshold_evaluated'],'Statistical checks':c['coverage']['statistical_evaluated']} for c in report['detection_coverage']]),hide_index=True,width='stretch')
         st.caption('Short sessions may not contain the ten previous compatible observations needed for rolling detection. Missing/unsupported data is not a healthy result.')
     if not report['events']:st.info('No anomalies detected within the evaluated measurements and configured rules.');downloads();return
     cols=st.columns(2)
@@ -311,13 +315,13 @@ def anomalies_page():
     with cols[1]:status=st.multiselect('Event status',sorted({e['status'] for e in report['events']}));method=st.multiselect('Detection method',sorted({m for e in report['events'] for m in e['detection_methods']}))
     events=filtered_events(report,severity,category,status,method);st.caption(f'Showing {len(events)} of {len(report["events"])} events. Filters do not change detection results.')
     if not events:st.info('No events match these filters. Clear a filter to see more.');return
-    st.dataframe(pd.DataFrame([{'Event':e['event_id'],'Metric':e['metric'],'Severity':e['severity'],'Status':e['status'],'Start (UTC)':e['start_timestamp_utc'],'Maximum':e['maximum_observed_value'],'Unit':e['unit']} for e in events]),hide_index=True,width='stretch')
+    st.dataframe(dataframe([{'Event':e['event_id'],'Metric':e['metric'],'Severity':e['severity'],'Status':e['status'],'Start (UTC)':e['start_timestamp_utc'],'Maximum':e['maximum_observed_value'],'Unit':e['unit']} for e in events]),hide_index=True,width='stretch')
     selected=st.selectbox('Inspect event',events,format_func=lambda e:e['metric'].replace('_',' ')+' · '+e['severity']+' · '+e['start_timestamp_utc'])
     st.subheader(selected['metric'].replace('_',' ').title());st.write('Severity: '+selected['severity'].title()+' · '+selected['severity_reason'])
     st.write('Status: '+selected['status'].replace('_',' ')+' · '+selected['classification'].replace('_',' '))
     st.caption(f"Observed abnormal span: {selected['observed_abnormal_duration_seconds']:.3f} seconds across {selected['abnormal_observations']} abnormal observations. This is not proven service downtime.")
     supporting=[e for e in report['evidence'] if e['event_id']==selected['event_id']]
-    st.dataframe(pd.DataFrame([{'Evidence ID':e['evidence_id'],'Observed value':e['observed_value'],'Unit':e['unit'],'Timestamp':e['timestamp_utc'],'Threshold':next((d['threshold'] for d in e['detections'] if d['method']=='threshold'),None),'Baseline mean':e.get('baseline',{}).get('baseline_mean'),'Baseline SD':e.get('baseline',{}).get('baseline_standard_deviation'),'Z-score':e.get('baseline',{}).get('z_score')} for e in supporting]),hide_index=True,width='stretch')
+    st.dataframe(dataframe([{'Evidence ID':e['evidence_id'],'Observed value':e['observed_value'],'Unit':e['unit'],'Timestamp':e['timestamp_utc'],'Threshold':next((d['threshold'] for d in e['detections'] if d['method']=='threshold'),None),'Baseline mean':e.get('baseline',{}).get('baseline_mean'),'Baseline SD':e.get('baseline',{}).get('baseline_standard_deviation'),'Z-score':e.get('baseline',{}).get('z_score')} for e in supporting]),hide_index=True,width='stretch')
     scope=selected['scope'];rows=scope_rows(scope,host=scope.get('scope_type')=='host')
     if scope.get('measurement_type'):rows=[r for r in rows if r['probe_type']==scope['measurement_type']]
     if scope.get('capacity_mbps'):rows=[r for r in rows if r.get('capacity_mbps')==scope['capacity_mbps'] and r.get('capacity_source')==scope['capacity_source'] and r.get('capacity_scope')==scope['capacity_scope']]
@@ -328,7 +332,7 @@ def anomalies_page():
         st.write('Recovery confirmed: '+(selected['recovery_timestamp_utc'] or 'Not confirmed'))
         for e in supporting:st.caption(e['evidence_id']+' · analytical references: '+', '.join(e['analytics_evidence_ids']))
         related=[r for r in report['related_observations'] if selected['event_id'] in r['event_ids']]
-        if related:st.dataframe(pd.DataFrame([{'Related events':', '.join(r['event_ids']),'Overlap start':r['overlap_start_utc'],'Overlap end':r['overlap_end_utc']} for r in related]),hide_index=True,width='stretch')
+        if related:st.dataframe(dataframe([{'Related events':', '.join(r['event_ids']),'Overlap start':r['overlap_start_utc'],'Overlap end':r['overlap_end_utc']} for r in related]),hide_index=True,width='stretch')
         else:st.caption('No compatible related event was identified.')
     nav_button('Continue to AI Reports','AI Reports','anomaly_to_ai',True);downloads()
 
@@ -425,7 +429,7 @@ def ai_page():
                 st.write('Unverified hypothesis: '+hypothesis['hypothesis']);st.caption('Status: '+hypothesis['status']);st.write('Alternatives: '+'; '.join(hypothesis['alternative_explanations']));st.write('Missing information: '+'; '.join(hypothesis['missing_information']));st.write('Verification: '+'; '.join(hypothesis['verification_steps']))
             for limitation in report['prepared_evidence']['payload']['limitations']:st.write('• '+limitation)
         with st.expander('Verified source values and report traceability'):
-            st.dataframe(pd.DataFrame([{**fact,'value':'Unavailable' if fact['value'] is None else str(fact['value'])} for fact in report['prepared_evidence']['payload']['facts']]),hide_index=True,width='stretch');st.caption('Dataset: '+report['dataset_id']+' · Report: '+report['report_id'])
+            st.dataframe(dataframe([{**fact,'value':'Unavailable' if fact['value'] is None else str(fact['value'])} for fact in report['prepared_evidence']['payload']['facts']]),hide_index=True,width='stretch');st.caption('Dataset: '+report['dataset_id']+' · Report: '+report['report_id'])
     downloads()
 
 with st.sidebar:

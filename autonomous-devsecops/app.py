@@ -6,9 +6,6 @@ import os
 from pathlib import Path
 import streamlit as st
 import dashboard as ui
-from ai.investigate import load_config
-from ai.evidence import AgentLimits
-from ai.provider import provider_settings,ProviderError
 from backend.completion import completion_rows
 from scanners.image_scan import scan_demo_image
 from operations.docker_runtime import build_demo
@@ -369,6 +366,9 @@ elif section=='Operations Monitoring':
 
 elif section=='AI Investigation':
     require_project()
+    from ai.investigate import load_config
+    from ai.evidence import AgentLimits
+    from ai.provider import provider_settings,ProviderError
     try:
         load_config();import os
         settings=provider_settings();label=settings['label'];model=ui.clean(settings['model'])
