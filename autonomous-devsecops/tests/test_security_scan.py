@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.security_scan import scan_project
-from scanners.adapters import scan_prepared
+from scanners.adapters import scan_prepared, version
 from scanners.findings import finding, relative_path, safe_metadata
 from scanners.runner import ScanLimits, executable, restricted_environment, run_process, snapshot
 
@@ -19,6 +19,18 @@ FIXTURES=ROOT/'tests/fixtures/security'
 
 
 class SecurityTests(unittest.TestCase):
+    def test_hosted_semgrep_cold_start_budget_is_bounded(self):
+        ctx={'limits':ScanLimits(timeout=45)}
+        reply={'status':'exited','returncode':0,'data':b'1.189.0'}
+        with patch.dict(os.environ,{'SUITE_HOSTED':'1'}),patch('scanners.adapters.run_process',return_value=reply) as run:
+            self.assertEqual(version('semgrep',ctx)[0],'1.189.0')
+            self.assertEqual(run.call_args.kwargs['timeout'],45)
+            ctx['limits']=ScanLimits()
+            version('semgrep',ctx)
+            self.assertEqual(run.call_args.kwargs['timeout'],90)
+            version('gitleaks',ctx)
+            self.assertEqual(run.call_args.kwargs['timeout'],20)
+
     def test_c_code_is_selected_for_configured_sast_rules(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory);(path/'sample.c').write_text('void demo(void) {}\n')

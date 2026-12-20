@@ -205,6 +205,7 @@ class ReportingTests(unittest.TestCase):
         for cfg in (r.ProviderConfig(max_attempts=3),r.ProviderConfig(timeout_seconds=0),r.ProviderConfig(model='bad model')):
             with self.assertRaises(p.ValidationError):cfg.validate()
     def test_gemini_transport_sdk_configuration(self):
+        r.load_provider_sdk()
         from types import SimpleNamespace
         from unittest.mock import MagicMock
         client=MagicMock();client.models.generate_content.return_value=SimpleNamespace(candidates=[SimpleNamespace(finish_reason=r.types.FinishReason.STOP)],text='{}',usage_metadata=SimpleNamespace(prompt_token_count=10,candidates_token_count=20,total_token_count=30))

@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import httpx2 as httpx
 from starlette.applications import Starlette
 from starlette.responses import HTMLResponse, Response, StreamingResponse
+from starlette.requests import ClientDisconnect
 from starlette.routing import Route, WebSocketRoute
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from websockets.asyncio.client import connect
@@ -58,6 +59,7 @@ async def proxy(request):
     try:
         outgoing=request.app.state.client.build_request(request.method,url,headers=safe_headers(request.headers.raw)+([(b'x-forwarded-proto',b'https')] if os.getenv('SUITE_HOSTED')=='1' else []),content=body())
         upstream=await request.app.state.client.send(outgoing,stream=True)
+    except ClientDisconnect:return Response(status_code=499)
     except (httpx.HTTPError,ValueError):return Response('Application unavailable. Check the suite terminal; completed files are preserved.',503)
     async def stream():
         try:
@@ -78,7 +80,7 @@ async def socket(websocket):
     protocols=websocket.scope.get('subprotocols',[])
     headers=[(k.decode(),v.decode()) for k,v in safe_headers(websocket.headers.raw) if not k.lower().startswith(b'sec-websocket-') and k.lower()!=b'origin']
     try:
-        async with connect(url,subprotocols=protocols or None,origin=origin,additional_headers=headers,max_size=MAX_BODY,open_timeout=10,proxy=None) as upstream:
+        async with connect(url,subprotocols=protocols or None,origin=origin,additional_headers=headers,max_size=MAX_BODY,open_timeout=30,ping_timeout=120,compression=None,proxy=None) as upstream:
             await websocket.accept(subprotocol=upstream.subprotocol)
             async def inbound():
                 while True:

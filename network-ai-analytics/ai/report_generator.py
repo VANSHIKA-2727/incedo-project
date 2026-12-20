@@ -12,8 +12,6 @@ import re
 import time
 import uuid
 from dotenv import dotenv_values
-from google import genai
-from google.genai import types, errors as provider_errors
 import httpx2
 from backend import preprocessing as p
 from backend.monitoring_session import ROOT, safe_directory, exclusive_file
@@ -22,6 +20,15 @@ from ai.prompts import PROMPT_VERSION, build_messages
 from ai.validation import RESPONSE_SCHEMA, parse_response, validate_response, provider_schema, normalize_response
 
 VERSION='ai-report-1.0'
+genai=types=provider_errors=None
+
+def load_provider_sdk():
+    """Keep the Gemini SDK off the dashboard's initial import path."""
+    global genai,types,provider_errors
+    if genai is None:
+        from google import genai as sdk
+        from google.genai import types as sdk_types, errors as sdk_errors
+        genai,types,provider_errors=sdk,sdk_types,sdk_errors
 # Schema support is documented for the Gemini Flash families; every response is also checked locally.
 
 @dataclass(frozen=True)
@@ -93,6 +100,7 @@ def provider_error(error):
 
 
 def gemini_request(messages,config,key):
+    load_provider_sdk()
     # Explicit Developer API endpoint and no ambient proxy/base-url override.
     options=types.HttpOptions(base_url='https://generativelanguage.googleapis.com',api_version='v1beta',timeout=int(config.timeout_seconds*1000),client_args={'trust_env':False},retry_options=types.HttpRetryOptions(attempts=1))
     contents=[m['content'] for m in messages if m['role']!='system']
@@ -130,6 +138,7 @@ def generate_report(analytics_path,anomaly_path=None,quality_path=None,metadata_
         report['generation_status']='authorization_required';report['failure_code']='external_authorization_required';return report
     if transport is None and (not key or not isinstance(key,str) or any(c.isspace() for c in key)):
         report['generation_status']='provider_unavailable';report['failure_code']='missing_or_invalid_key_configuration';return report
+    load_provider_sdk()
     errors=None;usage_totals={};start=time.monotonic()
     for attempt in range(config.max_attempts):
         report['retry_count']=attempt;request_start=time.monotonic()

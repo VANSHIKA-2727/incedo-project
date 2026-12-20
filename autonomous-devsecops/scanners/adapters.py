@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -16,7 +17,9 @@ TOOL={'sast':'semgrep','dependency':'trivy','configuration':'trivy','secret':'gi
 
 
 def version(tool,ctx):
-    probe=run_process(tool,['version'] if tool=='gitleaks' else ['--version'],ctx,timeout=min(20,ctx['limits'].timeout))
+    # Python CLI cold starts need more wall time on shared, CPU-limited hosts.
+    budget=90 if tool=='semgrep' and os.getenv('SUITE_HOSTED')=='1' else 20
+    probe=run_process(tool,['version'] if tool=='gitleaks' else ['--version'],ctx,timeout=min(budget,ctx['limits'].timeout))
     if probe['status']!='exited' or probe['returncode']!=0:return None,probe
     match=re.search(rb'(?<![\d.])\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?',probe['data'] or b'')
     return (match.group().decode() if match else None),probe
