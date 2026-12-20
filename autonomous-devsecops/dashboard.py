@@ -420,7 +420,7 @@ def cli(session,action,**params):
         prefix='Actual deterministic capture: ';timeout=100
     else:raise DashboardError('Unsupported dashboard worker action.')
     env=restricted_environment(Path.home())
-    for name in ('LLM_PROVIDER','LLM_MODEL','LLM_API_KEY','GEMINI_API_KEY'):
+    for name in ('LLM_PROVIDER','LLM_MODEL','LLM_API_KEY','GEMINI_API_KEY','SUITE_HOSTED'):
         if os.getenv(name):env[name]=os.environ[name]
     with tempfile.TemporaryFile() as output:
         try:result=subprocess.run(command,cwd=ROOT,env=env,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.DEVNULL,timeout=timeout,check=False)

@@ -11,6 +11,16 @@ class HostedModeTests(unittest.TestCase):
         with patch.dict('os.environ',{'SUITE_HOSTED':'0'}):
             self.assertEqual(AgentLimits().tool_timeout,45)
 
+    def test_worker_preserves_hosted_policy_without_gateway_credentials(self):
+        import subprocess
+        from types import SimpleNamespace
+        session=SimpleNamespace(project=ui.FIXTURES,kind='upload',data={})
+        with patch.dict('os.environ',{'SUITE_HOSTED':'1','SUITE_AUTH_PASSWORD':'test-only-gateway-credential'}),patch('dashboard.subprocess.run',side_effect=subprocess.TimeoutExpired('worker',1)) as worker:
+            with self.assertRaises(ui.DashboardError):ui.cli(session,'investigate',authorized=True)
+            env=worker.call_args.kwargs['env']
+            self.assertEqual(env['SUITE_HOSTED'],'1')
+            self.assertNotIn('SUITE_AUTH_PASSWORD',env)
+
     def test_hosted_paths_and_runtime_fail_before_access(self):
         with patch.dict('os.environ',{'SUITE_HOSTED':'1'}),patch('dashboard.validate_project') as validate:
             with self.assertRaises(ui.DashboardError):ui.authorized_local(str(ui.DEMO))
