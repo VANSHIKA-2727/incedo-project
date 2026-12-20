@@ -21,26 +21,28 @@ network-ai-analytics/.venv/bin/python -m suite.launch
 
 Open **http://127.0.0.1:8620** for Home, Telecom Intelligence, Network Intelligence and Autonomous DevSecOps. Module sessions stay isolated in their original processes and environments. Stop monitoring before closing the tab or stopping the suite. Standalone commands below still work.
 
-See the [suite operating guide](suite/README.md) for navigation, process isolation and hosted-mode limits. The suite also has an authenticated Render deployment at https://incedo-project.onrender.com. Hosted limitations are described below.
+See the [suite operating guide](suite/README.md) for navigation, process isolation and hosted-mode limits. The suite also has a public Render demo at https://incedo-project.onrender.com. Hosted limitations are described below.
 
 ## Setup
 
 ### Render submission deployment
 
 `render.yaml` defines one **Free Docker web service** for the existing unified
-suite. Render terminates HTTPS; the suite keeps password authentication and
-isolated module environments. Hosted mode runs one module process at a time; switching resets the previous workspace, so download results first. Local mode keeps all three sessions. `scripts/render_start.py` reads Render's assigned
+suite. Render terminates HTTPS; the suite uses isolated module environments and opens
+without a login in public demo mode. Hosted mode runs one module process at a time; switching resets the previous workspace, so download results first. Local mode keeps all three sessions. `scripts/render_start.py` reads Render's assigned
 HTTPS URL and `PORT`, and enables the existing hosted restrictions.
 
 After the deployment files are published, connect this repository in Render:
 **New → Blueprint → select this repository → review the Free plan → Deploy**.
 Set provider keys only in Render's private environment settings. The Blueprint
-generates `SUITE_AUTH_PASSWORD`; use it with username `operator` when opening
-the assigned URL. Do not publish the password or put keys in source files.
+sets `SUITE_PUBLIC_ACCESS=1`, so reviewers can open the URL without credentials.
+Keys stay in Render environment variables, never source files. For private
+access, set `SUITE_PUBLIC_ACCESS=0` and configure `SUITE_AUTH_USER` and a
+`SUITE_AUTH_PASSWORD` of at least 20 characters.
 Without provider keys, deterministic analysis and reports remain available.
 
-Do not configure an HTTP health-check path: the suite's `/health` is intentionally
-authenticated; the service uses Render's default TCP health check. No database,
+The service uses Render's default TCP health check. `/health` follows the
+selected public/private access policy. No database,
 disk, paid service, or keep-alive job is provisioned by the Blueprint.
 
 Render Free has 512 MB RAM and limited CPU. The complete three-process suite and
@@ -180,7 +182,7 @@ Test inventories explain individual commands, original requirement mappings, exp
 
 ## Limits to keep in mind
 
-- These are local single-user applications, without public authentication or tenant isolation. They are not production certifications.
+- The hosted demo is public by default and shares a single active module and provider quotas. It is for small demonstration inputs, without tenant isolation or durable jobs. Private mode can restore the password prompt. These are not production certifications.
 - A provider can reject or rate-limit a request. Evidence is retained and incomplete AI work stays visible; a new key does not necessarily create a new quota.
 - Telecom dropped-only records cannot establish success/drop rates without complete attempted-call coverage. Recorded reasons are labels, not confirmed causes.
 - Network missing counters, unsupported capacity or disabled probes remain unavailable. Synthetic anomaly tests do not establish field precision/recall or physical root causes. Free-prose AI guards are finite and can reject a report.

@@ -21,8 +21,9 @@ def python_for(module):
 def validate(host,port):
     hosted=os.getenv('SUITE_HOSTED')=='1'
     if host not in ('127.0.0.1','0.0.0.0'):raise ValueError('Use loopback locally or the explicit hosted bind address.')
-    if host!='127.0.0.1' and not hosted:raise ValueError('External access requires hosted mode with authentication and TLS ingress.')
-    if hosted and (not os.getenv('SUITE_AUTH_USER') or len(os.getenv('SUITE_AUTH_PASSWORD',''))<20 or not os.getenv('SUITE_PUBLIC_ORIGIN','').startswith('https://')):raise ValueError('Hosted mode requires auth user, password of at least 20 characters and HTTPS public origin.')
+    if host!='127.0.0.1' and not hosted:raise ValueError('External access requires hosted mode and TLS ingress.')
+    if hosted and os.getenv('SUITE_PUBLIC_ACCESS','0') not in ('0','1'):raise ValueError('SUITE_PUBLIC_ACCESS must be 0 or 1.')
+    if hosted and os.getenv('SUITE_PUBLIC_ACCESS')!='1' and (not os.getenv('SUITE_AUTH_USER') or len(os.getenv('SUITE_AUTH_PASSWORD',''))<20):raise ValueError('Private hosted mode requires auth user and password of at least 20 characters.')
     if hosted:
         origin=urlsplit(os.getenv('SUITE_PUBLIC_ORIGIN',''))
         if origin.scheme!='https' or not origin.hostname or origin.username or origin.password or origin.path not in ('','/') or origin.query or origin.fragment:raise ValueError('Configure an exact HTTPS origin without credentials, paths, query or fragment.')

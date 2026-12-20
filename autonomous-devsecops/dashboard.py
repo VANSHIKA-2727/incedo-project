@@ -382,6 +382,8 @@ def cooldown_remaining(session):
 
 
 def histories(session):
+    # Anonymous visitors must not browse investigations saved by another session.
+    if os.getenv('SUITE_HOSTED')=='1' and os.getenv('SUITE_PUBLIC_ACCESS')=='1':return []
     if not session.pid:return []
     base=ROOT/'reports'/session.pid
     if not base.exists() or base.is_symlink():return []

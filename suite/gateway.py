@@ -19,7 +19,7 @@ HOP={b'connection',b'keep-alive',b'proxy-authenticate',b'proxy-authorization',b'
 MAX_BODY=1025*1024*1024
 
 def authorized(headers):
-    if os.getenv('SUITE_HOSTED')!='1':return True
+    if os.getenv('SUITE_HOSTED')!='1' or os.getenv('SUITE_PUBLIC_ACCESS')=='1':return True
     user,password=os.getenv('SUITE_AUTH_USER',''),os.getenv('SUITE_AUTH_PASSWORD','')
     if not user or len(password)<20:return False
     expected='Basic '+base64.b64encode((user+':'+password).encode()).decode()

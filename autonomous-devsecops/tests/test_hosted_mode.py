@@ -21,6 +21,11 @@ class HostedModeTests(unittest.TestCase):
             self.assertEqual(env['SUITE_HOSTED'],'1')
             self.assertNotIn('SUITE_AUTH_PASSWORD',env)
 
+    def test_public_demo_does_not_list_saved_investigations(self):
+        from types import SimpleNamespace
+        with patch.dict('os.environ',{'SUITE_HOSTED':'1','SUITE_PUBLIC_ACCESS':'1'}),patch('dashboard.Path.exists',side_effect=AssertionError('History must not touch disk')):
+            self.assertEqual(ui.histories(SimpleNamespace(pid='synthetic-project')),[])
+
     def test_hosted_paths_and_runtime_fail_before_access(self):
         with patch.dict('os.environ',{'SUITE_HOSTED':'1'}),patch('dashboard.validate_project') as validate:
             with self.assertRaises(ui.DashboardError):ui.authorized_local(str(ui.DEMO))

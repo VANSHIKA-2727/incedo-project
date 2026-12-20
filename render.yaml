@@ -5,12 +5,10 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile.render
     dockerContext: .
-    # Default TCP health checks: /health intentionally requires authentication.
+    # Use the default TCP health check.
     envVars:
-      - key: SUITE_AUTH_USER
-        value: operator
-      - key: SUITE_AUTH_PASSWORD
-        generateValue: true
+      - key: SUITE_PUBLIC_ACCESS
+        value: "1"
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY

@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 from suite.gateway import app,safe_headers
 from suite.launch import validate
 
@@ -27,6 +28,26 @@ class GatewayTests(unittest.TestCase):
                 with self.assertRaises(ValueError):validate('0.0.0.0',8620)
         with patch.dict('os.environ',{'SUITE_HOSTED':'0'}):
             with self.assertRaises(ValueError):validate('0.0.0.0',8620)
+    def test_public_hosted_access_needs_no_login_but_keeps_route_and_origin_guards(self):
+        env={'SUITE_HOSTED':'1','SUITE_PUBLIC_ACCESS':'1','SUITE_AUTH_USER':'','SUITE_AUTH_PASSWORD':'','SUITE_PUBLIC_ORIGIN':'https://suite.example.test'}
+        with patch.dict('os.environ',env),TestClient(app,base_url='http://127.0.0.1') as client:
+            response=client.get('/')
+            self.assertEqual(response.status_code,200);self.assertNotIn('www-authenticate',response.headers)
+            self.assertEqual(client.get('/health').status_code,200)
+            self.assertEqual(client.get('/unknown/path').status_code,404)
+            self.assertEqual(client.get('/telecom/upload',headers={'content-length':str(66*1024*1024)}).status_code,413)
+            for origin,code in [('https://foreign.example',1008),('https://suite.example.test',1013)]:
+                with self.assertRaises(WebSocketDisconnect) as rejected:
+                    with client.websocket_connect('ws://127.0.0.1/telecom/_stcore/stream',headers={'origin':origin}):pass
+                self.assertEqual(rejected.exception.code,code)
+            with patch('suite.launch.socket.socket') as sock:
+                validate('0.0.0.0',8620)
+                sock.assert_called()
+            with patch.dict('os.environ',{'SUITE_PUBLIC_ORIGIN':'http://suite.example.test'}):
+                with self.assertRaises(ValueError):validate('0.0.0.0',8620)
+            with patch.dict('os.environ',{'SUITE_PUBLIC_ACCESS':'yes'}):
+                with self.assertRaises(ValueError):validate('0.0.0.0',8620)
+
     def test_proxy_credentials_and_nominated_headers_never_reach_apps(self):
         actual=safe_headers([(b'Authorization',b'private'),(b'Connection',b'x-private'),(b'x-private',b'hidden'),(b'cookie',b'session'),(b'x-forwarded-for',b'untrusted')])
         self.assertEqual(actual,[(b'cookie',b'session')])

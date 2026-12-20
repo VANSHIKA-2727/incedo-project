@@ -396,12 +396,13 @@ elif section=='AI Investigation':
     if cooldown:st.warning(f'Provider cooldown: {cooldown} seconds remaining. Existing evidence is available below. Refresh after the cooldown.')
     new_run=st.checkbox('Start a new investigation (uses '+label+' quota)',value=False) if s.data.get('investigation') else True
     if st.button('Start AI Investigation',type='primary',disabled=not available or not consent or bool(cooldown) or not new_run):execute('Running live autonomous investigation',lambda:ui.cli(s,'investigate',objective=objective,seconds=seconds,authorized=consent))
-    with st.expander('Load an existing investigation for this project'):
-        paths=ui.histories(s)
-        if paths:
-            selected=st.selectbox('Project investigation',paths,format_func=lambda p:p.parent.name)
-            if st.button('Load selected investigation'):execute('Loading selected project report',lambda:ui.attach_investigation(s,selected))
-        else:st.caption('No previous reports for this project.')
+    if not (os.getenv('SUITE_HOSTED')=='1' and os.getenv('SUITE_PUBLIC_ACCESS')=='1'):
+        with st.expander('Load an existing investigation for this project'):
+            paths=ui.histories(s)
+            if paths:
+                selected=st.selectbox('Project investigation',paths,format_func=lambda p:p.parent.name)
+                if st.button('Load selected investigation'):execute('Loading selected project report',lambda:ui.attach_investigation(s,selected))
+            else:st.caption('No previous reports for this project.')
     if s.data.get('investigation'):
         investigation_view(s.data['investigation'])
         navigate('Next: download investigation report','Reports','ai_to_reports')
