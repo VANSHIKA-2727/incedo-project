@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.security_scan import scan_project
-from scanners.adapters import scan_prepared, version
+from scanners.adapters import scan_prepared, version, native_sast
 from scanners.findings import finding, relative_path, safe_metadata
 from scanners.runner import ScanLimits, executable, restricted_environment, run_process, snapshot
 
@@ -37,6 +37,18 @@ class SecurityTests(unittest.TestCase):
         with patch.dict(os.environ,{'SUITE_HOSTED':'1'}),patch('scanners.adapters.executable',return_value='/trusted/semgrep-core'),patch('scanners.adapters.run_process',return_value=reply) as run:
             self.assertEqual(version('semgrep',ctx)[0],'1.189.0')
             run.assert_called_once_with('semgrep-core',['-version'],ctx,timeout=7)
+
+    def test_native_sast_explicit_languages_and_error_preservation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'a.py').write_text('pass');(root/'a.cpp').write_text('');(root/'data.txt').write_text('')
+            reply={'status':'exited','returncode':0,'data':b'{"results":[],"errors":[{"type":"ParseError"}],"paths":{"scanned":["a"]}}'}
+            with patch('scanners.adapters.run_process',return_value=reply) as run:
+                result=native_sast({'base':root,'target':root,'limits':ScanLimits()})
+            self.assertEqual(run.call_count,1);self.assertEqual(len(json.loads(result['data'])['errors']),1)
+            manifest=json.loads((root/'native-targets.json').read_text())
+            self.assertEqual({v[1]['analyzer'] for v in manifest[1]},{'python','cpp'})
+            for call in run.call_args_list:
+                self.assertEqual(call.args[0],'semgrep-core');self.assertIn('-json_nodots',call.args[1]);self.assertNotIn('./data.txt',call.args[1])
 
     def test_c_code_is_selected_for_configured_sast_rules(self):
         with tempfile.TemporaryDirectory() as directory:

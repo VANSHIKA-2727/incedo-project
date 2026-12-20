@@ -29,6 +29,23 @@ def version(tool,ctx):
     return (match.group().decode() if match else None),probe
 
 
+def native_sast(ctx):
+    """Run pinned native engine on bounded explicit source batches, without Python CLI imports."""
+    languages={'.py':'python','.pyi':'python','.js':'javascript','.jsx':'javascript','.mjs':'javascript','.cjs':'javascript','.ts':'typescript','.tsx':'typescript','.c':'c','.h':'cpp','.cc':'cpp','.cpp':'cpp','.cxx':'cpp','.hpp':'cpp','.hh':'cpp','.hxx':'cpp'}
+    targets=[]
+    for path in sorted(ctx['target'].rglob('*')):
+        lang=languages.get(path.suffix.lower())
+        if lang and path.is_file():
+            relative=path.relative_to(ctx['target']).as_posix()
+            targets.append(['CodeTarget',{'path':{'fpath':'./'+relative,'ppath':'/'+relative},'analyzer':lang,'products':['sast']}])
+    if not targets:return {'status':'exited','returncode':0,'data':b'{"results":[],"errors":[],"paths":{"scanned":[]}}','reason':None}
+    manifest=ctx['base']/'native-targets.json';manifest.touch(mode=0o600)
+    manifest.write_text(json.dumps(['Targets',targets]))
+    args=['-rules',str(RULES/'semgrep.yml'),'-targets',str(manifest),'-j','1','-json_nodots','-timeout','10','-max_memory','192']
+    return run_process('semgrep-core',args,ctx)
+
+
+
 def database_metadata(cache):
     path=cache/'db/metadata.json'
     if not path.is_file():return {'available':False,'freshness':'unavailable'}
@@ -101,7 +118,10 @@ def _scan_prepared(category,ctx,project_id,cache_dir=None):
     result['command']=[tool,*[('<trusted-rules>' if a.startswith(str(RULES)) else '<raw-output>' if a==str(output) else
                              '<cache>' if category in ('dependency','configuration') and a==str(cache) else
                              '<empty-ignore>' if a==str(ctx['base']/'empty-ignore') else a) for a in args]]
-    raw=run_process(tool,args,ctx,report_path=output)
+    if category=='sast' and os.getenv('SUITE_HOSTED')=='1' and executable('semgrep-core'):
+        result['command']=['semgrep-core','-rules','<trusted-rules>','-targets','<bounded-source-manifest>','-j','1','-json_nodots','-timeout','10','-max_memory','192','<bounded-source-files>']
+        raw=native_sast(ctx)
+    else:raw=run_process(tool,args,ctx,report_path=output)
     result['duration_seconds']=round(time.monotonic()-started,6)
     result['exit_code']=raw['returncode']
     if category=='dependency':result['database']=database_metadata(cache)
